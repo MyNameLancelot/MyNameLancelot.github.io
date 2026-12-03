@@ -12,7 +12,8 @@
   --utility-font: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --bar-height: 60px;
   --anchor-offset: calc(var(--bar-height) + 22px);
-  --page-gutter: clamp(19px, 4vw, 58px);
+  --page-width: 1440px;
+  --page-gutter: clamp(19px, 3vw, 42px);
 }
 
 * { box-sizing: border-box; }
@@ -66,7 +67,7 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 15px;
-  max-width: 1270px;
+  max-width: var(--page-width);
   min-height: var(--bar-height);
   margin-inline: auto;
   padding-inline: var(--page-gutter);
@@ -118,7 +119,7 @@ body {
 .reading-progress::-moz-progress-bar { background: linear-gradient(90deg, #17a9ae, var(--accent)); }
 
 .post-shell {
-  max-width: 1270px;
+  max-width: var(--page-width);
   margin-inline: auto;
   padding: clamp(22px, 4vw, 48px) var(--page-gutter) 26px;
 }
@@ -167,15 +168,15 @@ body {
 
 .post-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(190px, 22%);
+  grid-template-columns: clamp(178px, 18vw, 220px) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(20px, 3.4vw, 44px);
+  gap: clamp(16px, 2.1vw, 30px);
 }
 
 .post-toc {
   position: sticky;
   top: calc(var(--bar-height) + 20px);
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   min-width: 0;
   border: 1px solid var(--line);
@@ -235,7 +236,7 @@ body {
 .toc-link:focus-visible { outline-offset: -2px; }
 
 .post-content {
-  grid-column: 1;
+  grid-column: 2;
   grid-row: 1;
   min-width: 0;
   padding: clamp(19px, 3.5vw, 43px);
