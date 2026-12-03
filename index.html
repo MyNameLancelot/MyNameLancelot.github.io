@@ -12,8 +12,13 @@ title: 王钰坤 · 技术笔记
   <link rel="stylesheet" href="{{ '/assets/home.css' | relative_url }}">
   <script src="{{ '/assets/home.js' | relative_url }}" defer></script>
 </head>
-<body>
-  {% assign categories = site.categories | sort %}
+<body id="top">
+  {% comment %}site.posts is newest-first. The first occurrence of a category is its newest post.{% endcomment %}
+  {% assign category_order = "" | split: "" %}
+  {% for post in site.posts %}
+    {% assign category_order = category_order | concat: post.categories %}
+  {% endfor %}
+  {% assign categories = category_order | uniq %}
   <a class="skip-link" href="#main-content">跳到正文</a>
 
   <div class="home">
@@ -26,6 +31,7 @@ title: 王钰坤 · 技术笔记
         <a class="github-link" href="https://github.com/MyNameLancelot">
           GitHub <span aria-hidden="true">↗</span>
         </a>
+        <progress class="reading-progress" max="1" value="0" aria-label="首页浏览进度"></progress>
       </div>
 
       <p class="sidebar-label">文章分类</p>
@@ -36,9 +42,8 @@ title: 王钰坤 · 技术笔记
               <span>总览</span> <span class="category-count">{{ site.posts.size }}</span>
             </a>
           </li>
-          {% for category in categories %}
-          {% assign category_name = category[0] %}
-          {% assign category_posts = category[1] %}
+          {% for category_name in categories %}
+          {% assign category_posts = site.categories[category_name] %}
           <li>
             <a class="category-link" href="#{{ category_name | escape }}">
               <span>{{ category_name | escape }}</span>
@@ -54,25 +59,36 @@ title: 王钰坤 · 技术笔记
       <section class="hero" id="intro" aria-labelledby="home-title">
         <div class="hero-intro">
           <h1 id="home-title">技术笔记<span aria-hidden="true">.</span></h1>
-          <p>记录 Java 后端、数据库与 AI 应用<br class="hero-break">的学习和实践。</p>
-          <div class="hero-meta">
-            <span>{{ site.posts.size }} 篇文章</span>
-            <span>{{ categories.size }} 个分类</span>
+          <p>记录 Java 后端、数据库与 AI 应用的学习和实践。</p>
+          {% if categories.size > 0 %}
+          <a class="hero-cta" href="#{{ categories.first | escape }}">
+            浏览文章 <span aria-hidden="true">↓</span>
+          </a>
+          {% endif %}
+        </div>
+        <div class="hero-visual">
+          <div class="hero-stage">
+            <img class="hero-art" src="{{ '/assets/home-hero.webp' | relative_url }}"
+              width="960" height="640" alt="">
           </div>
         </div>
-        <img class="hero-art" src="{{ '/assets/home-hero.webp' | relative_url }}"
-          width="960" height="640" alt="">
       </section>
 
-      <div class="archive">
-        <h2 class="archive-title">文章索引</h2>
-        {% for category in categories %}
-        {% assign category_name = category[0] %}
-        {% assign category_posts = category[1] %}
+      <section class="archive" aria-labelledby="archive-title">
+        <header class="archive-heading">
+          <h2 class="archive-title" id="archive-title">文章索引</h2>
+          <p>{{ categories.size }} 个板块 · {{ site.posts.size }} 篇文章</p>
+        </header>
+        {% for category_name in categories %}
+        {% assign category_posts = site.categories[category_name] %}
+        {% assign newest_post = category_posts | first %}
         <section class="archive-group" id="{{ category_name | escape }}" aria-labelledby="category-title-{{ forloop.index }}">
           <header class="archive-group-header">
             <h3 id="category-title-{{ forloop.index }}">{{ category_name | escape }}</h3>
-            <span>{{ category_posts.size }} 篇</span>
+            <div class="archive-group-meta">
+              <span>{{ category_posts.size }} 篇</span>
+              <span>最近更新 <time datetime="{{ newest_post.date | date_to_xmlschema }}">{{ newest_post.date | date: '%Y.%m.%d' }}</time></span>
+            </div>
           </header>
           <ul class="post-list">
             {% for post in category_posts %}
@@ -87,9 +103,18 @@ title: 王钰坤 · 技术笔记
           </ul>
         </section>
         {% endfor %}
-      </div>
+      </section>
 
-      <footer class="home-footer">© {{ site.author.name | escape }}</footer>
+      <footer class="home-footer">
+        <div class="footer-identity">
+          <span class="footer-title">技术笔记</span>
+          <span>© {{ site.author.name | escape }}</span>
+        </div>
+        <nav class="footer-links" aria-label="页脚导航">
+          <a href="https://github.com/MyNameLancelot">GitHub <span aria-hidden="true">↗</span></a>
+          <a href="#top" class="back-to-top">回到顶部 <span aria-hidden="true">↑</span></a>
+        </nav>
+      </footer>
     </main>
   </div>
 </body>
