@@ -11,18 +11,51 @@
   const list = document.createElement("ul");
   list.className = "toc-list";
   const firstLevel = Math.min(...headings.map((heading) => Number(heading.tagName.slice(1))));
+  let group;
+  let expandedGroup;
   const entries = headings.map((heading) => {
     const depth = Number(heading.tagName.slice(1)) - firstLevel;
+    const topLevel = depth === 0 || !group;
     const item = document.createElement("li");
     const link = document.createElement("a");
     link.className = "toc-link";
     link.href = `#${encodeURIComponent(heading.id)}`;
     link.textContent = heading.textContent.trim();
     link.style.setProperty("--toc-depth", Math.min(depth, 3));
-    link.toggleAttribute("data-top-level", depth === 0);
-    item.append(link);
-    list.append(item);
-    return { heading, link };
+    link.toggleAttribute("data-top-level", topLevel);
+
+    if (topLevel) {
+      const row = document.createElement("div");
+      row.className = "toc-row";
+      row.append(link);
+      item.append(row);
+      list.append(item);
+      group = { item, row, link };
+    } else {
+      if (!group.children) {
+        const section = group;
+        const children = document.createElement("ul");
+        const toggle = document.createElement("button");
+        children.className = "toc-children";
+        children.id = `post-toc-branch-${list.childElementCount}`;
+        children.hidden = true;
+        toggle.className = "toc-toggle";
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", `${group.link.textContent}的子目录`);
+        toggle.setAttribute("aria-controls", children.id);
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", () => {
+          expandGroup(expandedGroup === section ? undefined : section);
+        });
+        group.children = children;
+        group.toggle = toggle;
+        group.row.append(toggle);
+        group.item.append(children);
+      }
+      item.append(link);
+      group.children.append(item);
+    }
+    return { heading, link, group, topLevel };
   });
 
   let active;
@@ -30,10 +63,25 @@
   let endSelection;
   let updatePending = false;
 
+  function expandGroup(target) {
+    const next = target?.children ? target : undefined;
+    if (next === expandedGroup) return;
+    if (expandedGroup) {
+      expandedGroup.children.hidden = true;
+      expandedGroup.toggle.setAttribute("aria-expanded", "false");
+    }
+    expandedGroup = next;
+    if (expandedGroup) {
+      expandedGroup.children.hidden = false;
+      expandedGroup.toggle.setAttribute("aria-expanded", "true");
+    }
+  }
+
   function revealActiveLink() {
     if (!active || !details.open) return;
     const bounds = navigation.getBoundingClientRect();
-    const item = active.link.getBoundingClientRect();
+    const link = active.group.children?.hidden ? active.group.link : active.link;
+    const item = link.getBoundingClientRect();
     if (item.top < bounds.top + 4) {
       navigation.scrollTop += item.top - bounds.top - 4;
     } else if (item.bottom > bounds.bottom - 4) {
@@ -69,6 +117,11 @@
     requestedFragment = false;
     progress.value = scrollRange > 0 ? scrollTop / scrollRange : 0;
     if (current !== active) {
+      if (current && !current.topLevel) {
+        expandGroup(current.group);
+      } else if (current?.group !== active?.group && current?.group !== expandedGroup) {
+        expandGroup();
+      }
       active?.link.removeAttribute("aria-current");
       active = current;
       active?.link.setAttribute("aria-current", "location");
@@ -96,7 +149,10 @@
     navigation.append(list);
     details.hidden = false;
     navigation.addEventListener("click", (event) => {
-      if (!event.target.closest(".toc-link") || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest(".toc-link");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const entry = entries.find((entry) => entry.link === link);
+      expandGroup(entry.group);
       if (narrowLayout.matches) details.open = false;
       onFragmentChange();
     });

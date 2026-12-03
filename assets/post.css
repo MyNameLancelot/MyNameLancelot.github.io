@@ -203,10 +203,56 @@ body {
   scrollbar-color: #acc4d5 transparent;
 }
 
-.toc-list {
+.toc-list,
+.toc-children {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.toc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.toc-children {
+  margin: 1px 0 5px 7px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.toc-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toc-toggle::before {
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 3px;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  content: "";
+}
+
+.toc-toggle[aria-expanded="true"]::before {
+  margin-inline-end: 0;
+  margin-bottom: 3px;
+  transform: rotate(45deg);
+}
+
+.toc-toggle:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
 }
 
 .toc-link {
