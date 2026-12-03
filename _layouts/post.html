@@ -1,60 +1,55 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-	 <meta name="description" content="{{ page.description }}"/>
-    <meta name="keywords" content="{{ page.keywords }}"/>
-	<title>{{ page.title }}</title>
-	<link rel="shortcut icon" href="{{ site.url }}/assets/favicon.ico" />
-	<link rel="bookmark"href="{{ site.url }}/assets/favicon.ico" />
-    <link rel="stylesheet" href="{{ site.url }}/assets/bootstrap.min.css">
-    <link rel="stylesheet" href="{{ site.url }}/assets/bootstrap-toc.min.css">
-    <link rel="stylesheet" href="{{ site.url }}/assets/gh-fork-ribbon.min.css" />
-    <link rel="stylesheet" href="{{ site.url }}/assets/screen.css" media="screen" charset="utf-8">
-	<link rel="stylesheet" href="{{ site.url }}/assets/syntax.css" />
-    <script src="{{ site.url }}/assets//jquery-2.1.4.min.js"></script>
-    <script src="{{ site.url }}/assets/bootstrap.min.js" ></script>
-    <script src="{{ site.url }}/assets/bootstrap-toc.min.js"></script>
-  </head>
-  <style>
-	@media print {
-	   #toc,footer {
-		  display: none
-	   }
-	   .github-fork-ribbon-wrapper {
-	   		  display: none
-	   }
-	}
-	pre.highlight {
-		overflow: hidden!important;
-	}
-  </style>
-<body data-spy="scroll" data-target="#toc">
-	
-  <div class="github-fork-ribbon-wrapper right">
-	<div class="github-fork-ribbon">
-	 <a href="{{ site.url }}">Go To My HomePage</a>
-	</div>
-  </div>
-  <div class="container">
-    <div class="row">
-      <!-- sidebar, which will move to the top on a small screen -->
-      <div class="col-lg-3">
-        <nav id="toc" data-toggle="toc" data-spy="affix"></nav>
-      </div>
-      <!-- main content area -->
-         <div class="col-lg-9">
-		 <h1 class="pagetitle" data-toc-skip>{{ page.title }} </h1>
-         {{ content }}
-      </div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if page.description %}<meta name="description" content="{{ page.description | escape }}">{% endif %}
+  {% if page.keywords %}<meta name="keywords" content="{{ page.keywords | escape }}">{% endif %}
+  <title>{{ page.title | escape }} · 技术笔记</title>
+  <link rel="icon" href="{{ '/assets/favicon.ico' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/syntax.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/post.css' | relative_url }}">
+  <script src="{{ '/assets/post.js' | relative_url }}" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#article-content">跳到正文</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="{{ '/' | relative_url }}">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span>{{ site.author.name | escape }}</span>
+      </a>
+      <a class="home-link" href="{{ '/' | relative_url }}"><span aria-hidden="true">←</span> 返回首页</a>
     </div>
-	<footer>
-		<p>Copyright © By-WangYuKun, All Rights Reserved</p>
-    </footer>
-  </div>
-</body>
-<script>
+    <progress class="reading-progress" max="1" value="0" aria-label="文章阅读进度"></progress>
+  </header>
 
-</script>
+  <main class="post-shell">
+    <header class="post-header">
+      <div class="post-meta">
+        {% for category in page.categories %}
+        <a class="category-link" href="{{ '/' | relative_url }}#{{ category | escape }}">{{ category | escape }}</a>
+        {% endfor %}
+        <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
+      </div>
+      <h1>{{ page.title | escape }}</h1>
+    </header>
+
+    <div class="post-grid">
+      <details class="post-toc" hidden>
+        <summary>本文目录</summary>
+        <nav aria-label="本文目录"></nav>
+      </details>
+
+      <article class="post-content" id="article-content" tabindex="-1">
+        {{ content }}
+      </article>
+    </div>
+
+    <footer class="post-footer">
+      <span>© {{ site.author.name | escape }}</span>
+      <a href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
+    </footer>
+  </main>
+</body>
 </html>
