@@ -2240,7 +2240,7 @@ for item in notes.search(namespace, query="迭代器", limit=2):
 
 
 
-## 八、RAG、向量检索与文档解析
+## 八、RAG
 
 ### 入库与问答
 
