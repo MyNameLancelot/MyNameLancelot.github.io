@@ -1257,15 +1257,30 @@ single_attempt
 
 ## 四、持久化与记忆
 
-### 存储分工
+### 短期记忆与长期记忆
 
-以客服助手为例。一个工单处理到一半，用户回来后还要接着处理。换一个工单时，助手也要能读到同一用户之前设置的通知偏好。这两类数据的读取范围不同。
+以客服助手为例。用户回到同一工单时，助手要记得已经聊过什么、处理到了哪一步。用户新开工单时，助手还可以沿用他之前设置的通知偏好。前者是短期记忆，后者是长期记忆。这里的「短期」和「长期」主要看数据能否跨线程复用。短期记忆使用数据库保存，也可以在进程重启后恢复。
 
-| 要保存的数据 | 保存位置 | 怎么定位 |
-| --- | --- | --- |
-| 工单处理进度、图的 State、待执行节点 | `compile(checkpointer=...)` | 用 `thread_id` 找到工单线程，用 `checkpoint_id` 找到其中一次快照。 |
-| 用户偏好、跨会话复用的事实 | `compile(store=...)` | 用用户命名空间和键读取。筛选和语义检索取决于 Store 后端。 |
-| 产品页面上可分页的完整消息记录 | 应用自己的消息表 | 用业务会话 ID 和消息顺序查询。 |
+| 记忆 | 作用范围 | 客服示例 | LangGraph 中怎么存 |
+| --- | --- | --- | --- |
+| 短期记忆 | 同一个 `thread_id` 内的多轮对话和流程执行 | 工单已经查过订单，当前正等用户确认 | 写进图的 State，例如 `messages` 和当前工单字段。Checkpointer 按线程保存快照，需要时用 `checkpoint_id` 定位历史版本。 |
+| 长期记忆 | 按用户、组织等范围跨线程复用 | 用户希望用站内信接收通知，新工单也沿用这个偏好 | 将应用选出的数据写进 Store，用 `namespace` 和 `key` 定位，例如 `("users", user_id, "preferences")` 下的 `"notification_channel"`。 |
+
+Checkpointer 还能保存待执行节点和中断位置，用于续跑。Store 中的跨线程数据由应用选择何时写入、何时读取并用于当前请求。产品页面要按时间分页展示完整聊天记录时，可以用独立的业务消息表。 [LangGraph 持久化](https://docs.langchain.com/oss/python/langgraph/persistence)
+
+#### 长期记忆分类
+
+按记忆内容来分，可以用「知道什么」「发生过什么」「应该怎么做」来区分三类。
+
+| 类型 | 记什么 | 客服示例 | 怎么用 |
+| --- | --- | --- | --- |
+| 语义记忆（Semantic） | 事实、知识和偏好 | 用户偏好站内信，并希望答复简短 | 把常用字段放进用户画像，按用户和固定键读取。独立事实较多时，也可以存成多条记忆，按条件检索。 |
+| 情景记忆（Episodic） | 有具体背景、过程或结果的历史经历 | 上次配送延迟时，客服查了物流并安排补发，工单已解决 | 记录时间、场景和处理结果。遇到类似问题时检索相关案例，也可以把合适的案例作为提示词示例。 |
+| 程序性记忆（Procedural） | 可重复使用的指令和做事步骤 | 处理退款时先核对订单与资格，再进入审批 | 以系统提示词、操作说明或版本化配置表达处理步骤。需要强制执行的审批条件由图中的节点和路由约束。 |
+
+「语义记忆」描述记住的内容，「语义检索」描述查找内容的方法。用户通知偏好可以用 `store.get()` 按键读取。想按描述找相似历史案例时，也可以对情景记忆使用语义检索，前提是 Store 后端支持并启用了向量索引。 [LangChain 记忆类型](https://docs.langchain.com/oss/python/concepts/memory#long-term-memory) · [Store 语义检索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)
+
+写入时机也跟业务有关。用户明确修改通知偏好时，可以在当前请求中写入，下一次就能读到。工单摘要可以在处理结束后由后台任务提炼，这样写入工作可以与当前回复分开，但其他线程要等任务完成才能读到新摘要。 [记忆写入时机](https://docs.langchain.com/oss/python/concepts/memory#writing-memories)
 
 State 保存节点之间传递的业务数据。`RunnableConfig` 提供 `thread_id` 等执行配置。`context=...` 提供本次调用所需的用户、租户或服务对象，节点通过 `Runtime[Context]` 读取。如果恢复后的节点仍需要这些上下文，调用时再传入。需要随检查点保存的业务字段可以写进 State。 [Checkpointer](https://docs.langchain.com/oss/python/langgraph/checkpointers) · [Store](https://docs.langchain.com/oss/python/langgraph/stores) · [Runtime Context](https://docs.langchain.com/oss/python/langgraph/graph-api#runtime-context)
 
