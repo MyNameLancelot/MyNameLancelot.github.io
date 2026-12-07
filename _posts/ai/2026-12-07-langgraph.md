@@ -2790,7 +2790,7 @@ label-3 → 商品 PEAR
 
 不同调用可以共享结果内容，`ToolMessage` 仍要用本次请求的 ID。这里缓存的是只依赖工具名和参数的成功结果。实际查询如果还依赖用户、租户或数据版本，缓存键也要包含这些条件，并根据数据时效设置过期时间。
 
-## 七、流式输出与诊断
+## 七、流式输出与中断
 
 ### 状态流
 
@@ -2981,7 +2981,7 @@ if __name__ == "__main__":
 
 ### 中断
 
-以确认商品名为例。先把 `" apple "` 规整为 `APPLE`，再等待人工确认。首次运行和恢复都打开诊断流，观察哪个节点已经做完，哪个节点在等待回复。
+以确认商品名为例。先把 `" apple "` 规整为 `APPLE`，再等待人工确认。首次运行和恢复时都订阅检查点、任务和调试事件，观察哪个节点已经完成，哪个节点还在等待回复。
 
 【原始商品名】→【normalize 规整名称】→【confirm 暂停确认】→【同一线程恢复并写入结果】
 
@@ -3093,7 +3093,7 @@ if __name__ == "__main__":
 
 首次运行时，`normalize` 完成后保存了 `name="APPLE"`，检查点显示下一步是 `confirm`。`confirm` 暂停时，任务的 `error` 是 `None`，审批问题出现在 `interrupts`。恢复时 `confirm` 再启动一次，`normalize` 只运行过一次。最后的快照带上了 `result`，`next` 变为空。 [检查点与任务流](https://docs.langchain.com/oss/python/langgraph/streaming#checkpoints)
 
-### 调用事件
+### 订阅事件
 
 以一次加一为例。想看运行中的 State，可以订阅 `astream()` 的 `values` 和 `updates`。想观察 `increment` 何时被调用、何时产出数据、何时结束，可以用 `astream_events()` 看 Runnable 生命周期。
 
