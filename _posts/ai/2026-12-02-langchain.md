@@ -11,14 +11,14 @@ description: "记录学习 LangChain 的过程，涵盖模型、工具、Agent�
 
 ### 环境与 DeepSeek 初始化
 
-创建 `.env` 文件，填写 DeepSeek 的密钥和接口地址。
+在运行目录的 `.env` 中配置 DeepSeek。
 
 ```dotenv
 DEEPSEEK_API_KEY=your-api-key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 ```
 
-下面是一个简单的调用示例。
+`invoke()` 会把字符串包装成用户消息，阻塞到模型返回 `AIMessage`。正文读 `text`，接口返回的 token 用量读 `usage_metadata`，其中通常有 `input_tokens`、`output_tokens` 和 `total_tokens`。排查完整响应时可以打印 `answer.model_dump_json(indent=2)`。
 
 ```python
 import os
@@ -39,43 +39,15 @@ model = init_chat_model(
 )
 answer = model.invoke("用一句话解释 Python 迭代器。")
 print(answer.text)
-```
-
-### block调用
-
-`model.invoke("用一句话解释 Python 迭代器。")` 把这句话作为用户消息发送，等模型回复后得到一个 `AIMessage`。直接读 `answer.text` 就能取到正文。想看这次请求生成了多少 token，再看 `answer.usage_metadata`。
-
-```python
-answer = model.invoke("用一句话解释 Python 迭代器。")
-print(answer.text)
-# {'input_tokens': 18, 'output_tokens': 25, 'total_tokens': 43}
 print(answer.usage_metadata)
 ```
 
-`usage_metadata` 由模型接口提供，通常包含输入、输出和总 token 数。需要检查完整返回值时，可以用 `answer.model_dump_json(indent=2)` 格式化输出。
-
 ### 流式输出
 
-在存有 `.env` 的目录运行下面的代码。逐块打印正文的同时，可以把每个原始块放进列表，再合并成一条消息。
+`stream()` 逐次返回 `AIMessageChunk`。用 `chunk.text` 逐块读取文本，用 `+` 按顺序合并消息块。以下流式、批量和异步片段沿用上面的 `model`。
 
 ```python
-import os
-
-from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import AIMessageChunk
-from pydantic import SecretStr
-
-load_dotenv(".env")
-
-model = init_chat_model(
-    "deepseek-flash",
-    model_provider="deepseek",
-    api_key=SecretStr(os.environ["DEEPSEEK_API_KEY"]),
-    base_url=os.getenv("DEEPSEEK_BASE_URL"),
-    timeout=30,
-    max_retries=0,
-)
 
 chunks: list[AIMessageChunk] = []
 full_message: AIMessageChunk | None = None
@@ -92,30 +64,12 @@ if full_message is not None:
     print(full_message.model_dump_json(indent=2))
 ```
 
-假设收到文本块「你好」和「，小王」，列表有两个元素，合并结果只有一个消息，其正文是「你好，小王」。`+` 按收到的顺序合并消息片段。原始块列表仍可用来查看每一段分别带了什么。
+### 批量与异步调用
 
-### 批量调用
-
-下面的代码从 `.env` 初始化模型并提交三个问题。把 `as_completed` 改为 `True` 可以按完成顺序打印。
+对这里的 DeepSeek 模型，LangChain 为每个输入并发发起独立请求，`max_concurrency` 限制并发数。`batch()` 按输入顺序返回，`batch_as_completed()` 逐个返回已完成的结果及原始下标。
 
 ```python
-import os
-
-from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.runnables import RunnableConfig
-from pydantic import SecretStr
-
-load_dotenv(".env")
-
-model = init_chat_model(
-    "deepseek-flash",
-    model_provider="deepseek",
-    api_key=SecretStr(os.environ["DEEPSEEK_API_KEY"]),
-    base_url=os.getenv("DEEPSEEK_BASE_URL"),
-    timeout=30,
-    max_retries=0,
-)
 
 prompts = ["一句话解释列表。", "一句话解释字典。", "一句话解释元组。"]
 config: RunnableConfig = {"max_concurrency": 2}
@@ -131,31 +85,12 @@ else:
         print(prompt, response.text)
 ```
 
-`batch` 的返回顺序与输入一致，`batch_as_completed` 按完成顺序返回结果和原始下标。这里的批量调用是 **LangChain 框架提供的能力**。框架内部为每个输入发起一次普通模型请求，并通过 `max_concurrency` 控制并发数。模型服务端收到的是一条条独立请求。
-
-### 异步调用
-
-`invoke`、`stream` 和 `batch` 的异步形式分别是 `ainvoke`、`astream` 和 `abatch`。下面从 `.env` 初始化模型，再依次运行这三种调用。
+异步接口对应 `ainvoke()`、`astream()` 和 `abatch()`。`astream()` 用 `async for` 消费，其余两个调用用 `await`。
 
 ```python
 import asyncio
-import os
 
-from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.runnables import RunnableConfig
-from pydantic import SecretStr
-
-load_dotenv(".env")
-
-model = init_chat_model(
-    "deepseek-flash",
-    model_provider="deepseek",
-    api_key=SecretStr(os.environ["DEEPSEEK_API_KEY"]),
-    base_url=os.getenv("DEEPSEEK_BASE_URL"),
-    timeout=30,
-    max_retries=0,
-)
 
 
 async def main() -> None:
@@ -179,9 +114,9 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`ainvoke` 和 `abatch` 用 `await` 等待结果。`astream` 返回异步迭代器，每收到一个消息块，`async for` 就处理一次。在普通 Python 脚本里用 `asyncio.run(main())` 启动协程。在 Jupyter 里可以直接用 `await main()`。
-
 ### 超时、重试与备用模型
+
+`max_retries` 设定 SDK 的额外重试次数，`stop_after_attempt` 设定 Runnable 的总尝试次数。把 `with_retry()` 放在 `with_fallbacks()` 内层，并设 `max_retries=0`，这里主模型遇到超时或 5xx 最多尝试两次，耗尽后调用备用模型一次。鉴权错误直接抛出，所有候选都失败时 `invoke()` 也会抛出异常。
 
 ```python
 import os
@@ -232,18 +167,9 @@ print("实际响应模型", answer.response_metadata.get("model_name"))
 print(answer.text)
 ```
 
-| 情况 | 实际调用顺序 |
-| --- | --- |
-| 主模型第一次成功 | 主模型 → 返回 |
-| 主模型第一次超时，第二次成功 | 主模型 → 主模型 → 返回 |
-| 主模型连续两次超时或返回 5xx | 主模型 → 主模型 → 备用模型 |
-| 出现鉴权错误等其他异常 | 异常直接抛给调用方 |
-
-`max_retries` 是 SDK 的额外重试次数，`stop_after_attempt` 是 LangChain 的总尝试次数。先给主模型套 `with_retry`，再给整体套 `with_fallbacks`，就能让主模型先完成重试。备用模型也失败时，`invoke` 会抛异常。正文为空或答案不合预期时，可以由应用单独校验。
-
 ### 调用参数与运行元数据
 
-下面的示例先给模型设置默认参数，然后在一次调用中覆盖它们。回调会在请求开始时打印本次参数和运行标记。
+用 `configurable_fields` 声明允许单次覆盖的参数，在 `config["configurable"]` 传入新值。`temperature` 和 `max_tokens` 会发给 DeepSeek，`run_name`、`tags` 和 `metadata` 则标记本次 LangChain 运行。请求开始时可从回调读这些字段，实际响应模型从 `answer.response_metadata` 读取。
 
 ```python
 import os
@@ -301,8 +227,6 @@ print("回复正文", answer.text)
 print("响应模型", answer.response_metadata.get("model_name"))
 ```
 
-回调的示例输出如下。
-
 ```text
 运行名称 explain-python-dict
 标签 ['python', 'example']
@@ -310,43 +234,11 @@ print("响应模型", answer.response_metadata.get("model_name"))
 本次模型参数 {'temperature': 0.8, 'max_tokens': 128}
 ```
 
-`temperature` 和 `max_tokens` 随请求发给 DeepSeek。下次直接调用 `model.invoke(...)` 时会使用默认的 `0.2` 和 `256`。`run_name`、`tags` 和 `metadata` 用于标记 LangChain 的这次运行，可以在 `metadata` 里添加自定义键。`answer.response_metadata` 保存的是这次响应的模型名等信息。
-
-
-
 ## 二、消息与提示词模板
-
-### 消息类型
-
-传入字符串时，LangChain 会把它作为用户消息。需要设置回答风格或提供之前的问答时，可以传入消息列表，为每条消息指定角色。
-
-| 消息 | 用途 |
-| --- | --- |
-| `SystemMessage` | 放系统指令，例如「用一句话回答」。 |
-| `HumanMessage` | 放用户提出的问题。 |
-| `AIMessage` | 表示模型的回复，正文可以通过 `text` 读取。 |
-
-先直接构造三条消息，看看它们的角色和正文。这里的 `AIMessage` 是手工写的示例回复。
-
-```python
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-
-messages = [
-    SystemMessage("用一句话回答。"),
-    HumanMessage("什么是迭代器？"),
-    AIMessage("迭代器可以逐个取出元素。"),
-]
-
-# system 用一句话回答。
-# human 什么是迭代器？
-# ai 迭代器可以逐个取出元素。
-for message in messages:
-    print(message.type, message.text)
-```
 
 ### 多轮对话与历史消息
 
-先告诉模型「我叫小王」，再问「我叫什么名字？」。第二次调用时，把上一轮的用户消息和模型回复一起发过去，模型才能读到名字。
+`SystemMessage` 放系统指令，`HumanMessage` 放用户输入，`AIMessage` 保存模型回复。直接调用聊天模型时，由应用维护消息列表。每轮追加新问题，调用后再把回复加进去，下一轮把整份列表交给模型。
 
 ```python
 import os
@@ -385,46 +277,20 @@ print(first_answer.text)
 print(second_answer.text)
 ```
 
-`messages` 由应用维护。每一轮把新问题追加到末尾，收到回复后再把回复追加进去。可以直接把这个例子复制到 Python 文件，在 `.env` 所在目录运行。
+### ChatPromptTemplate 与 MessagesPlaceholder
 
-### ChatPromptTemplate
-
-当消息格式固定、内容又要随调用变化时，可以用 `ChatPromptTemplate`。例如系统指令里留一个 `{subject}`，用户消息里留一个 `{question}`，调用时再填进去。
-
-```python
-from langchain_core.prompts import ChatPromptTemplate
-
-prompt = ChatPromptTemplate.from_messages([
-    ("system", "你是 {subject} 学习助手。"),
-    ("human", "{question}"),
-])
-
-prompt_value = prompt.invoke({
-    "subject": "Python",
-    "question": "什么是迭代器？",
-})
-
-# system 你是 Python 学习助手。
-# human 什么是迭代器？
-for message in prompt_value.to_messages():
-    print(message.type, message.text)
-```
-
-这里的 `prompt.invoke()` 只负责填模板，返回 `ChatPromptValue`。用 `to_messages()` 可以查看生成的消息列表。如果学科始终是 Python，可以先用 `prompt.partial(subject="Python")` 固定这个变量，后续每次只传 `question`。
-
-### MessagesPlaceholder
-
-普通的 `{question}` 把一段文字填进一条消息。`MessagesPlaceholder("history")` 会在指定位置插入一组已有消息，每条消息仍保留原来的角色。下面把上一轮的问答插到系统指令和最新问题之间。
+`ChatPromptTemplate.invoke()` 填充模板并返回 `ChatPromptValue`。普通变量如 `{question}` 填进一条消息，`MessagesPlaceholder("history")` 在指定位置插入整组消息，保留各自的角色。`optional=True` 允许首轮省略 `history`。`prompt.partial(subject="Python")` 预填固定变量，`to_messages()` 则取出渲染后的消息列表，可直接交给模型。
 
 ```python
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 prompt = ChatPromptTemplate.from_messages([
-    ("system", "你是学习助手，请用一句话回答。"),
+    ("system", "你是 {subject} 学习助手，请用一句话回答。"),
     MessagesPlaceholder("history", optional=True),
     ("human", "{question}"),
 ])
+prompt = prompt.partial(subject="Python")
 
 history = [
     HumanMessage("我叫小王。"),
@@ -435,7 +301,7 @@ prompt_value = prompt.invoke({
     "question": "我叫什么名字？",
 })
 
-# system 你是学习助手，请用一句话回答。
+# system 你是 Python 学习助手，请用一句话回答。
 # human 我叫小王。
 # ai 你好，小王！
 # human 我叫什么名字？
@@ -443,11 +309,9 @@ for message in prompt_value.to_messages():
     print(message.type, message.text)
 ```
 
-设置 `optional=True` 后，第一轮可以只传 `question`。有历史时传入 `history`。要发给模型，可以像前面的多轮对话一样，把生成的消息列表传给聊天模型的 `invoke()`。
-
 ### 图片消息
 
-一条用户消息可以只有一段文字，也可以包含文字和图片。`content` 保存消息内容，`text` 取出其中的文字，`content_blocks` 按块保留类型。下面只构造消息并查看字段，可以离线运行。
+用 `HumanMessage(content_blocks=[...])` 组合文本和图片。`content` 保存消息内容，`text` 提取纯文本，`content_blocks` 提供带类型的内容块。示例只构造消息。用 URL 传图时，图片地址必须可访问，模型接口也须支持图片输入。
 
 ```python
 from langchain_core.messages import HumanMessage
@@ -464,67 +328,17 @@ print(image_message.text)
 print([block["type"] for block in image_message.content_blocks])
 ```
 
-图像地址是用来展示消息结构的占位值。实际发送时，使用可访问的图片，并确认当前模型和接口支持图片输入。
-
-
-
 ## 三、工具定义与执行
 
-### 定义工具
+### 参数结构与校验
 
-工具是应用提供的函数，可以用来查数据、做计算或执行业务操作。先用 `@tool` 包装一个 Python 函数，再用 `invoke()` 在本地执行。
+`@tool` 默认根据函数签名生成参数结构，`description` 用于向模型说明用途。需要默认值、字段描述或取值范围时，可以显式传入 Pydantic `args_schema`。
 
-```python
-from langchain_core.tools import tool
-
-
-@tool(description="查询指定图书的库存。")
-def check_stock(title: str) -> str:
-    stock = {"Python 入门": 3}
-    return f"《{title}》库存 {stock.get(title, 0)} 本。"
-
-# 《Python 入门》库存 3 本。
-print(check_stock.invoke({"title": "Python 入门"}))
-```
-
-`@tool` 根据函数的参数名和类型注解生成参数结构。工具的 `description` 告诉模型这个工具能做什么。上面的 `invoke()` 直接执行 Python 函数，可以离线运行。
-
-### 参数校验
-
-需要限制参数范围时，可以用 `args_schema` 指定 Pydantic 模型。比如阅读页码从 1 开始，省略图书版本时默认使用纸质版。
+`format_flat` 暴露 `page` 和 `edition`，由工具函数构造业务对象。若函数只接收 `position`，使用 `format_nested` 的写法，让框架从类型注解生成嵌套结构，并在执行前把字典校验成 `ReadingPosition`。给单个 `position` 形参直接绑定 `args_schema=ReadingPosition` 会把两个字段展开成关键字参数，与函数签名不匹配。
 
 ```python
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError
-
-
-class ReadingPosition(BaseModel):
-    page: int = Field(ge=1, description="已经读到的页码，从 1 开始")
-    edition: str = Field(default="纸质版", description="图书版本")
-
-
-@tool(args_schema=ReadingPosition, description="把阅读进度格式化为一句话。")
-def format_reading_position(page: int, edition: str = "纸质版") -> str:
-    return f"{edition}第 {page} 页"
-
-
-print(format_reading_position.invoke({"page": 28}))
-
-try:
-    format_reading_position.invoke({"page": 0})
-except ValidationError as error:
-    print("校验失败的字段", error.errors()[0]["loc"][0])
-```
-
-`Field(description=...)` 给模型提供填写说明，`ge=1` 在本地校验参数。`page=0` 会在进入工具函数前失败。
-
-### 参数结构
-
-业务函数可以直接接收 `ReadingPosition`。工具入口有两种写法，可以把字段平铺给模型，也可以把它们放在一个 `position` 对象里。
-
-```python
-from langchain_core.tools import tool
-from pydantic import BaseModel, Field
 
 
 class ReadingPosition(BaseModel):
@@ -548,13 +362,17 @@ def format_nested(position: ReadingPosition) -> str:
 
 print(format_flat.invoke({"page": 28, "edition": "电子版"}))
 print(format_nested.invoke({"position": {"page": 28, "edition": "电子版"}}))
-```
+print(format_flat.invoke({"page": 28}))  # 使用默认版本
 
-`format_flat` 的参数是 `page`、`edition`，入口负责构造业务对象。`format_nested` 由函数签名推导出 `position` 字段，执行前会把内层字典校验成 `ReadingPosition`。给只有 `position` 形参的函数设置 `args_schema=ReadingPosition` 会造成参数不匹配，因为这个 schema 展开后是两个关键字参数。
+try:
+    format_flat.invoke({"page": 0})
+except ValidationError as error:
+    print("校验失败的字段", error.errors()[0]["loc"][0])
+```
 
 ### 调用与回传
 
-`bind_tools()` 把工具的名称、说明和参数结构交给模型。模型决定查库存时，会在 `AIMessage.tool_calls` 中返回工具名称、参数和调用 ID。Python 执行工具后把结果发回，模型再据此回答。
+`bind_tools()` 把工具名、说明和参数结构发给模型。模型把工具名、参数和调用 ID 放在 `AIMessage.tool_calls`，应用逐项执行。传入 `call["args"]` 可以直接取函数返回值，传入完整的 `ToolCall` 则得到带 `tool_call_id` 的 `ToolMessage`。回传时保留原问题和模型的工具请求，为每个调用追加一条对应的结果。流式调用要先合并分散的参数片段，等请求完整后再执行。
 
 ```python
 import os
@@ -604,62 +422,11 @@ answer = model.invoke(messages) if tool_request.tool_calls else tool_request
 print("最终回复", answer.text)
 ```
 
-传入 `call["args"]` 可以直接取得函数返回值。传入完整的 `ToolCall`，工具会返回 `ToolMessage`，其中的 `tool_call_id` 对应模型给出的调用 ID。同一条模型消息可以请求多个工具，循环会为每个请求追加一条工具结果。流式调用时参数可能分散在多个消息片段中，等片段合并成完整请求后再执行。
-
-### 工具选择
-
-传给 `bind_tools()` 的工具列表决定模型能看到哪些工具，`tool_choice` 决定它怎样选择。
-
-```python
-import os
-
-from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
-from langchain_core.tools import tool
-from pydantic import SecretStr
-
-
-@tool(description="查询指定图书的库存。")
-def check_stock(title: str) -> str:
-    stock = {"Python 入门": 3}
-    return f"《{title}》库存 {stock.get(title, 0)} 本。"
-
-
-@tool(description="查询图书馆的开放时间。")
-def get_opening_hours() -> str:
-    return "09:00 至 18:00。"
-
-
-load_dotenv(".env")
-model = init_chat_model(
-    "deepseek-flash",
-    model_provider="deepseek",
-    api_key=SecretStr(os.environ["DEEPSEEK_API_KEY"]),
-    base_url=os.getenv("DEEPSEEK_BASE_URL"),
-    timeout=30,
-    max_retries=0,
-    # DeepSeek 使用 required 或指定工具名时需要关闭思考模式。
-    extra_body={"thinking": {"type": "disabled"}},
-)
-
-# 改成 "auto"、"none" 或 "required" 可以观察不同的选择策略。
-choice = check_stock.name
-bound_model = model.bind_tools([check_stock, get_opening_hours], tool_choice=choice)
-
-answer = bound_model.invoke("《Python 入门》还有库存吗？")
-print(answer.tool_calls)
-```
-
-| `tool_choice` | 模型如何选择 |
-| --- | --- |
-| `"auto"` | 可以直接回答，也可以请求调用工具。默认值。 |
-| `"none"` | 直接生成回复，`tool_calls` 为空。 |
-| `"required"` | 至少请求调用一个工具。 |
-| 指定工具名 | 请求调用这个工具。 |
+可以在 `bind_tools()` 中设置 `tool_choice`。默认 `"auto"` 允许模型直接回答，`"none"` 禁用工具，`"required"` 要求至少请求一个工具，`tool_choice=check_stock.name` 则指定库存工具。DeepSeek Chat Completions 在 `"required"` 或指定工具名时需要关闭思考模式。
 
 ### 错误处理
 
-用除法区分两种失败。传入「三」时，参数校验失败，函数还没执行。传入 0 时，参数类型通过了校验，函数执行时发现除数为零。
+工具参数在函数执行前校验。下面的 `b="三"` 会触发校验错误，`b=0` 则进入函数后触发业务错误。直接调用工具时，未配置处理器的校验异常和 `ToolException` 会抛给调用方。`handle_validation_error` 可以把字段路径和原因写进错误消息，`handle_tool_error=True` 会采用 `ToolException` 的错误说明。
 
 ```python
 from langchain_core.messages import ToolCall
@@ -699,41 +466,11 @@ for call in calls:
 # call_invalid error b：Input should be a valid number, unable to parse string as a number
 ```
 
-直接调用工具时，未设置处理器的校验异常和 `ToolException` 会抛给调用方。设置 `handle_tool_error=True` 会使用 `ToolException` 中的错误说明。设置 `handle_validation_error` 后，可以动态返回出错字段和原因，供模型下一次修正参数。
-
-
-
 ## 四、结构化输出
-
-### 定义结构
-
-如果程序要把图书信息写入数据库，可以先定义三个字段。书名和作者是字符串，出版年份是正整数。Pydantic 的 `BookInfo` 同时描述这些字段，并校验进入程序的数据。
-
-```python
-from pydantic import BaseModel, Field
-
-
-class BookInfo(BaseModel):
-    title: str = Field(description="书名")
-    author: str = Field(description="作者")
-    year: int = Field(ge=1, description="出版年份")
-
-
-book = BookInfo.model_validate({
-    "title": "海底两万里",
-    "author": "儒勒·凡尔纳",
-    "year": 1870,
-})
-
-print(book.year)
-print(book.model_dump())
-```
-
-上面的字典由我们手写。接下来让模型从原文提取同样的三个字段，再由 LangChain 把结果解析成 `BookInfo`。下面三种模型调用示例都可以单独复制到 Python 文件，在 `.env` 所在目录运行。
 
 ### 工具调用
 
-`with_structured_output(BookInfo, method="function_calling")` 把 `BookInfo` 的字段描述作为工具定义发给模型。模型把书名、作者和年份填进工具调用的参数，LangChain 读取这些参数并用 Pydantic 校验。这里由参数承载输出，因此无需定义一个要执行的 Python 工具函数。
+`with_structured_output(BookInfo, method="function_calling")` 将 `BookInfo` 转成工具定义。模型把数据填进工具调用参数，LangChain 取出参数交给 Pydantic 校验。这条路径只用工具调用协议承载数据，无需实现同名的 Python 函数。
 
 ```python
 import os
@@ -771,7 +508,9 @@ print(book.model_dump())
 
 ### JSON 模式
 
-`json_mode` 让模型把数据写入回复正文。把字段要求和 JSON 示例写进提示词，LangChain 收到正文后会解析 JSON，再根据 `BookInfo` 校验字段。
+`method="json_mode"` 给 Chat Completions 请求加上 `"response_format": {"type": "json_object"}`。请求约束的是 JSON 格式，字段要求和 JSON 示例仍由提示词给出。`BookInfo` 留在本地，`PydanticOutputParser` 解析 `AIMessage` 正文后调用 `BookInfo.model_validate(data)`。服务端即使返回了合法 JSON，缺少 `year` 或违反 `year >= 1` 也会在应用端校验失败。
+
+DeepSeek 可能返回只有空格的正文，示例用 `raw.text.strip()` 检查。若响应的 `finish_reason="length"`，示例使用的 OpenAI 兼容 SDK 会在解析响应时抛出 `LengthFinishReasonError`，应在 `invoke()` 外捕获。
 
 ```python
 import os
@@ -829,17 +568,9 @@ else:
         print("校验失败", result["parsing_error"])
 ```
 
-#### JSON 模式的工作原理
-
-1. **LangChain 组装请求。** `method="json_mode"` 会在 Chat Completions 请求里添加 `"response_format": {"type": "json_object"}`。书名、作者和年份的要求来自我们写在 `messages` 里的提示词。上面的 `BookInfo` 用于本地解析，`year >= 1` 这样的约束留在应用端。
-2. **DeepSeek 生成 JSON 正文。** `json_object` 约束的是回复的 JSON 格式。例如服务端仍可能返回 `{"title": "海底两万里", "author": "儒勒·凡尔纳"}`。这段正文可以解析成 JSON 对象，但缺少 `BookInfo` 要求的 `year`。
-3. **LangChain 在本地解析并调用 Pydantic。** `PydanticOutputParser` 先把 `AIMessage` 的正文解析成字典，再调用 `BookInfo.model_validate(data)`。通过时得到 `BookInfo`。像上面的缺字段情况，设置了 `include_raw=True` 后，`raw` 保留原消息，`parsed` 是 `None`，`parsing_error` 带有缺少 `year` 的错误。
-
-如果 DeepSeek 返回的正文只有空白，上面的代码会在读取 `raw` 后识别它。如果返回 `finish_reason="length"`，当前示例所用的 OpenAI 兼容 SDK 会在读取响应时抛出 `LengthFinishReasonError`，这时 `invoke()` 还没有返回 `result`。因此截断异常在调用处捕获，`parsing_error` 用于查看已经取得原始消息后的本地解析错误。
-
 ### JSON Schema
 
-`json_schema` 把字段结构发给服务端，让服务端按 Schema 生成。
+要把字段结构发给服务端，使用 `method="json_schema"`。下面用 `model_provider="openai"` 和 `use_responses_api=True` 调用 DeepSeek 的 Responses API，`reasoning={"effort": "none"}` 关闭思考，`strict=True` 请求按 Schema 生成。
 
 ```python
 import os
@@ -878,15 +609,9 @@ print(book.model_dump())
 
 ### 错误处理
 
-启用 `include_raw=True` 后，解析阶段有问题时可以查看完整返回。超时、鉴权失败和服务端拒绝 Schema 发生在请求阶段，错误会在 `invoke()` 抛出。关闭 `include_raw` 时，解析异常通常也会直接抛出。
+`include_raw=True` 保留原始 `AIMessage`（`raw`）、解析对象（`parsed`）和本地解析异常（`parsing_error`）。没有提取到对象时 `parsed` 可能为 `None`，即使 `parsing_error` 为空也要检查它。超时、鉴权失败或服务端拒绝 Schema 时，`invoke()` 会直接抛出请求异常。关闭 `include_raw` 后，本地解析异常也通常直接抛出。
 
-| 字段 | 内容 |
-| --- | --- |
-| `raw` | 原始模型消息，可以检查正文、工具参数和终止信息。 |
-| `parsed` | 解析后的对象。解析失败或没提取到对象时可能为 `None`。 |
-| `parsing_error` | 解析异常。若没有提取到数据，仍要检查 `parsed`，该字段可能为空。 |
-
-下面用固定 JSON 在本地复现缺少年份和字段类型错误。两条输入都符合 JSON 语法，都会在 Pydantic 校验阶段失败。
+下面两条合法 JSON 分别因缺少年份和年份类型错误而校验失败。把 `1870` 写成 `1970` 仍可通过校验。
 
 ```python
 from pydantic import BaseModel, Field, ValidationError
@@ -911,15 +636,11 @@ for raw_json in samples:
             print(issue["loc"][0], issue["type"])
 ```
 
-年份填成 `1970` 也能通过类型校验，应用仍可对照原文检查是否应该是 `1870`。返回截断时，先看输出上限和终止信息。遇到可恢复的问题，再决定是否调整提示词或进行有限重试。
-
-
-
 ## 五、Agent 执行过程
 
-### 工具循环
+### 工具循环与超步限制
 
-在工具章节，用 `bind_tools()` 拿到工具请求后，由 Python 代码执行工具并回传。用 `create_agent()` 时，可以把模型、工具和系统指令交给 Agent，它来执行这段循环。下面演示先查单价，再算三本书的总价。
+`create_agent()` 把手动执行、回传工具结果的循环封装成 LangGraph 图。模型返回工具请求时转到 `tools` 节点，工具结果写入状态后回到 `model`。下面先查单价，再把查到的价格传给计算工具，正常路径是 `model → tools → model → tools → model`。运行结束后，`agent.invoke()` 返回的 `result["messages"]` 仍保留这条调用链。
 
 ```python
 import os
@@ -988,31 +709,15 @@ AIMessage 一共 117 元。
 最终答复 一共 117 元。
 ```
 
-`agent.invoke()` 返回运行结束时的状态。这里的 `result["messages"]` 是消息列表，包括用户问题、工具请求、工具结果和最后的回复。模型可以发起下一次工具请求，也可以用一条普通回复结束。上面的正常路径里，最后一条消息是可以展示的 `AIMessage`。
-
-### 超步限制
-
-上面的节点顺序可以拆成五步。
-
-| 步骤 | 节点 | 这一轮做了什么 |
-| --- | --- | --- |
-| 1 | `model` | 在 `AIMessage.tool_calls` 中请求查询单价。 |
-| 2 | `tools` | 执行 `get_price`，将单价写入 `ToolMessage`。 |
-| 3 | `model` | 读取单价并请求计算总价。 |
-| 4 | `tools` | 执行 `total_price`，写入计算结果。 |
-| 5 | `model` | 根据工具结果给出最后的回复。 |
-
-`tool_calls` 是模型这一步的输出。工具执行发生在下一步。同一个超步可以执行多项并行任务，例如模型一次请求查询两本书的单价，两个查询可以落在同一个工具超步里。
-
-`recursion_limit` 写在 `config` 的顶层，用来限制图在一次运行中能推进的超步。可以把上面示例的值改成 `1`，让查到一半的运行触发 `GraphRecursionError`。后面接入中间件时，其中一些钩子也会作为图节点运行。 [LangGraph 图执行和超步限制](https://docs.langchain.com/oss/python/langgraph/graph-api#recursion-limit)
+模型发出的 `tool_calls` 在下一超步执行，同一批互不依赖的工具调用可以在一个超步内并行执行。`recursion_limit` 写在 `config` 顶层，限制图在本次运行中推进的超步数，部分中间件钩子也会作为图节点计入。将示例的值设为 `1` 可以触发 `GraphRecursionError`。
 
 ### 结构化返回
 
-上一章用 `with_structured_output()` 给一次模型调用设置返回结构。Agent 的 `response_format` 约束的是整次运行的最终结果。Agent 可以先用普通工具取数据，最后把对象放在 `result["structured_response"]`。
+`with_structured_output()` 约束一次模型调用。Agent 的 `response_format` 则为整次运行指定最终结果结构，业务工具可以先查数据，应用从 `result["structured_response"]` 读取校验后的对象。直接传入 `BookInfo` 等类型时，LangChain 根据模型能力选择策略。需要固定路径时显式指定 `ToolStrategy` 或 `ProviderStrategy`。
 
 #### ToolStrategy
 
-下面先用 `check_stock` 查库存。最终的 `StockResult` 由模型通过结构化输出工具提交，LangChain 校验后把它写入状态。
+`check_stock` 查询库存，`ToolStrategy(StockResult)` 另行提供用于提交最终字段的工具。LangChain 校验提交参数后将 `StockResult` 写入状态。
 
 ```python
 import os
@@ -1062,11 +767,9 @@ print(stock.model_dump())
 # {'title': 'Python 入门', 'available': 3}
 ```
 
-`check_stock` 负责查数据，`ToolStrategy` 提供的输出工具负责收集最终字段。应用从 `structured_response` 读对象。
-
 #### ProviderStrategy
 
-接口支持原生 JSON Schema 时，可以使用 `ProviderStrategy`。
+`ProviderStrategy` 使用服务端的原生结构化输出。下面沿用 DeepSeek Responses API。同时注册业务工具时，接口必须允许在同一请求中混用工具调用和原生结构化输出。
 
 ```python
 import os
@@ -1113,11 +816,11 @@ print(book.model_dump())
 # {'title': '海底两万里', 'year': 1870}
 ```
 
-直接配置 `response_format=BookInfo` 时，LangChain 会根据模型能力选策略。需要准确控制请求走哪种路径时，可以像上面一样显式指定。Agent 同时使用普通工具和原生结构化输出时，还需要确认接口支持两者一起使用。
-
 ### 工具直接返回
 
-如果工具已经能构造完整的业务结果，可以用 `return_direct=True` 让 Agent 在工具执行后结束。下面让模型提取部门和金额，工具查成本中心并组装报销记录。
+报销示例由模型提取部门和金额，工具查成本中心并组装记录。`response_format="content_and_artifact"` 将工具返回的 `(content, artifact)` 封装进同一条 `ToolMessage`。后续调用模型时，`content` 作为工具结果传回。业务对象放在 `artifact`。
+
+这个例子开启了 `return_direct=True`，工具成功后 Agent 直接结束，从最后一条消息的 `.artifact` 取记录即可。如果流程还要调用下一个工具，可以在上一条结果写入状态后，从框架注入的 `ToolRuntime` 读取 `runtime.state["messages"]`，按调用 ID 找到对应的 `ToolMessage`。
 
 ```python
 import os
@@ -1176,18 +879,9 @@ else:
 # {'amount': 58, 'cost_center': 'ENG-001'}
 ```
 
-`response_format="content_and_artifact"` 规定工具返回一个二元组 `(content, artifact)`。Agent 执行工具时，LangChain 把这两部分装进同一条 `ToolMessage`。
-
-- `ToolMessage.content` 放文字结果。这里是「报销记录已生成。」。应用可以显示这段文字，Agent 继续调用模型时也会把它作为工具结果发回。
-- `ToolMessage.artifact` 放应用要使用的数据。这里是包含金额和成本中心的字典，Python 可以直接取值、填表或保存。
-
-这条 `ToolMessage` 会追加到 Agent 的 `state["messages"]`。如果流程中还有一个后续工具，等前一个工具的结果写入状态后，它可以通过 `runtime.state["messages"]` 找到对应的 `ToolMessage`，再读取 `.artifact`。这里的 `runtime` 是框架注入的 `ToolRuntime`。
-
-`return_direct=True` 控制的是执行流程。这个例子中，报销工具执行后 Agent 就结束了，应用直接从 `result["messages"][-1].artifact` 读取报销记录。
-
 ### 流式事件
 
-`invoke()` 等整次运行结束再返回结果。`stream()` 可以边运行边读事件。下面用同一次流式调用观察模型文本、工具进度和最后的状态。
+`stream(version="v2")` 返回含 `type`、`ns` 和 `data` 的事件。按 `type` 读取对应的 `data`。
 
 | 模式 | 返回内容 |
 | --- | --- |
@@ -1259,24 +953,18 @@ if final_state is not None:
     print("\n最终回复", final_state["messages"][-1].text)
 ```
 
-例如一次成功的查询会收到模型节点更新、工具发出的「正在查《Python 入门》」、工具节点更新和后续的回复片段。最后从 `values` 拿到完整回复「《Python 入门》可借 2 本。」。`version="v2"` 将每条事件组织为 `type`、`ns` 和 `data`。可以用 `type` 分支处理不同模式。
-
-
-
 ## 六、中间件
 
-中间件注册在 `create_agent(middleware=[...])` 里。它会在 Agent 运行、调用模型或执行工具时插入处理逻辑。 [LangChain 中间件概览](https://docs.langchain.com/oss/python/langchain/middleware/overview)
-
 ### 执行顺序
+
+在 `create_agent(middleware=[...])` 中注册钩子。包装钩子按注册顺序进入，按相反顺序返回，例如 `[outer, inner]` 的进入顺序为 `outer → inner → model`。
 
 | 钩子 | 什么时候执行 |
 | --- | --- |
 | `before_agent` / `after_agent` | 整次运行开始和结束时。 |
 | `before_model` / `after_model` | 模型节点的前后。工具执行后如果又回到模型节点，还会经过这组钩子。 |
 | `wrap_model_call` | 包住一次模型调用。可以在调用 `handler(request)` 前修改请求，也可以在其返回后处理结果。 |
-| `wrap_tool_call` | 包住一次具体工具调用，适合记录耗时或处理错误。 |
-
-下面用固定回复打印一次模型调用的顺序。
+| `wrap_tool_call` | 包住一次具体工具调用。 |
 
 ```python
 from langchain.agents import create_agent
@@ -1317,11 +1005,9 @@ print(result["messages"][-1].text)
 # 你好！
 ```
 
-注册两个包装钩子 `[outer, inner]` 时，进入顺序是 `outer → inner → model`，返回时顺序反过来。
-
 ### 动态提示词
 
-`@dynamic_prompt` 会在模型调用前计算系统指令。
+`@dynamic_prompt` 封装的是 `wrap_model_call`。应用用 `context_schema` 声明上下文，在 `agent.invoke(..., context=...)` 传值，中间件从 `request.runtime.context` 读取。框架把函数返回的字符串包装成 `SystemMessage`，通过 `request.override(system_message=...)` 替换当前模型请求的系统指令，再交给 `handler()`。消息历史保留原来的角色。工具执行后再次调用模型时，会重新计算系统指令。
 
 ```python
 import os
@@ -1371,22 +1057,11 @@ print(result["messages"][-1].text)
 
 # 示例输出
 # 本次系统指令 用一个生活类比解释生成器。
-# 生成器就像一台自动售货机，每次按一下，只给你一个商品。
 ```
-
-#### 工作原理
-
-`@dynamic_prompt` 把函数包装成一个 `wrap_model_call` 中间件。每次 Agent 要调用模型时，都会执行这几步。
-
-1. 应用通过 `agent.invoke(..., context=LessonContext(level="beginner"))` 传入读者水平。`context_schema` 声明上下文的结构，中间件从 `request.runtime.context` 读取本次传入的值。
-2. 框架调用被装饰的函数，把它返回的字符串封装成 `SystemMessage`。上例在 `beginner` 时生成「用一个生活类比解释生成器」。
-3. 框架用 `request.override(system_message=...)` 替换本次模型请求的系统指令，再通过 `handler(request)` 继续调用模型。原来的用户问题仍作为 `HumanMessage` 发给模型。
-
-这里改的是**当前模型请求的系统指令**。如果 Agent 执行工具后再次调用模型，中间件会再计算一次提示词。聊天历史中的消息按原来的角色保留。
 
 ### 工具错误
 
-`wrap_tool_call` 可以为同一个 Agent 里的多个工具复用错误处理。下面只捕获业务代码主动抛出的 `ToolException`，转成保留原调用 ID 的错误消息。模型收到它后可以提示用户修改参数。
+多个工具可以共用一个 `wrap_tool_call`。示例捕获预期的 `ToolException`，带上原调用 ID 构造 `status="error"` 的 `ToolMessage`。其余异常继续向上传播。
 
 ```python
 import os
@@ -1457,53 +1132,11 @@ print(result["messages"][-1].text)
 # 除数不能为零，请换一个非零数。
 ```
 
-工具自己的参数类型和业务规则仍在工具定义里。这个中间件负责把明确可反馈的业务错误转换为工具消息。其他异常会继续向上传播。
-
-### 历史摘要
-
-`SummarizationMiddleware` 在模型节点前检查历史长度。下面故意把阈值设成三条消息，达到后把旧问答汇总成摘要，保留最后一条问题。
-
-```python
-from langchain.agents import create_agent
-from langchain.agents.middleware import SummarizationMiddleware
-from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage, HumanMessage
-
-
-summarizer = FakeMessagesListChatModel(responses=[AIMessage("用户名叫小王。")])
-model = FakeMessagesListChatModel(responses=[AIMessage("你叫小王。")])
-summary = SummarizationMiddleware(
-    model=summarizer,
-    trigger=("messages", 3),
-    keep=("messages", 1),
-)
-agent = create_agent(model=model, middleware=[summary])
-result = agent.invoke({"messages": [
-    HumanMessage("我叫小王。"),
-    AIMessage("你好，小王。"),
-    HumanMessage("我叫什么名字？"),
-]})
-
-for message in result["messages"]:
-    print(message.text)
-
-# Here is a summary of the conversation to date:
-#
-# 用户名叫小王。
-# 我叫什么名字？
-# 你叫小王。
-```
-
-| 参数 | 含义 |
-| --- | --- |
-| `model` | 负责生成摘要的模型。这里用固定回复模拟，便于观察状态变化。 |
-| `trigger` / `keep` | 触发阈值与保留窗口，可以按消息条数或 token 设置。切分历史时还会考虑工具请求和结果的配对。 |
-| `summary_prompt` | 摘要模板，通过 `{messages}` 填入旧历史。可以指定保留用户目标、约束和待办事项。 |
-| `token_counter` | 计算或估算消息的 token 数。 |
-
 ### 人工审批
 
-`HumanInTheLoopMiddleware` 让 Agent 在指定工具执行前暂停。应用从 `result.interrupts` 读取待审批的工具名、参数和可选决定，再用 `Command(resume=...)` 继续同一个线程。checkpointer 会保存暂停点的状态，下面用 `InMemorySaver` 在一个进程内演示。
+`HumanInTheLoopMiddleware` 在命中审批策略的工具执行前暂停。用 `version="v2"` 调用后，从 `result.interrupts` 读取工具名、参数和允许的决定，再通过 `Command(resume=...)` 恢复同一线程。一次暂停有多个待审调用时，按原顺序提交决定，并用对应的 `interrupt.id` 回传。
+
+`approve` 执行原请求，`edit` 执行修改后的参数，`reject` 把拒绝原因反馈给 Agent。示例中的 `InMemorySaver` 只能在同一进程内恢复，跨进程要用共享的持久化 checkpointer，并沿用原 `thread_id`。
 
 ```python
 import os
@@ -1594,55 +1227,15 @@ print("审批后的预约", reservations)
 print("最后的消息", result.value["messages"][-1].text)
 ```
 
-输入 `edit` 并填写「算法练习册」时，审批前列表为空，恢复后列表是 `["算法练习册"]`。`approve` 按原参数执行。`reject` 把拒绝原因反馈给 Agent。一次暂停可能有多个请求，所以按原顺序提交决定，并用对应的 `interrupt.id` 回传。跨进程恢复时，使用共享的持久化 checkpointer 和原来的 `thread_id`。 [LangChain 人工审批](https://docs.langchain.com/oss/python/langchain/human-in-the-loop)
-
-### 代办清单
-
-`TodoListMiddleware` 通过模型包装钩子补充计划提示，并给 Agent 注册 `write_todos` 工具。模型根据任务和提示决定何时调用它。内置提示会引导模型在复杂多步任务、或用户明确要求列清单时使用。每次调用 `write_todos` 会替换状态里的整个 `todos` 列表。
-
-```python
-import os
-
-from dotenv import load_dotenv
-from langchain.agents import create_agent
-from langchain.agents.middleware import TodoListMiddleware
-from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage
-from pydantic import SecretStr
-
-
-load_dotenv(".env")
-model = init_chat_model(
-    "deepseek-flash",
-    model_provider="deepseek",
-    api_key=SecretStr(os.environ["DEEPSEEK_API_KEY"]),
-    base_url=os.getenv("DEEPSEEK_BASE_URL"),
-    timeout=30,
-    max_retries=0,
-    extra_body={"thinking": {"type": "disabled"}},
-)
-
-agent = create_agent(
-    model=model,
-    middleware=[TodoListMiddleware()],
-    system_prompt="用户要求建学习计划时，用 write_todos 创建清单。建好后简短回复。",
-)
-result = agent.invoke({
-    "messages": [HumanMessage("列出两项学习任务：练习工具调用、练习 Agent 审批。两项都还没开始。")],
-})
-for item in result.get("todos", []):
-    print(item["status"], item["content"])
-
-# 示例输出
-# pending 练习工具调用
-# pending 练习 Agent 审批
-```
-
-清单项可以是 `pending`、`in_progress` 或 `completed`。模型完成一个阶段后，可以再调用 `write_todos` 更新进度。摘要中间件处理的是旧对话长度，任务清单记录的是当前进度。
-
 ### 调用限额
 
-下面用同一个 `thread_id` 向 Agent 提问两次。每次提问前后记录工具函数实际执行的次数，再通过 `scope` 切换限额作用域。
+`recursion_limit` 计图超步。限制模型或工具的调用次数时，分别配置 `ModelCallLimitMiddleware` 和 `ToolCallLimitMiddleware`。下面从同一线程发起两次库存查询，切换 `scope` 后观察实际工具执行次数。
+
+| 设置 | 计数范围 |
+| --- | --- |
+| `run_limit=1` | 每次 `invoke()` 有自己的额度。同一线程下一轮重新计数。 |
+| `thread_limit=1` | 使用 checkpointer 时，额度随同一 `thread_id` 的状态延续。 |
+| `ModelCallLimitMiddleware(run_limit=1)` | 一轮最多调用模型一次。查完工具再让模型解释通常需要第二次调用。 |
 
 ```python
 import os
@@ -1701,17 +1294,11 @@ for title in ["Python 入门", "算法练习册"]:
 # scope="thread" 时，同一线程的两轮分别执行 1、0 次。
 ```
 
-| 设置 | 计数范围 |
-| --- | --- |
-| `run_limit=1` | 每次 `invoke()` 有自己的额度。同一线程下一轮重新计数。 |
-| `thread_limit=1` | 使用 checkpointer 时，额度随同一 `thread_id` 的状态延续。 |
-| `ModelCallLimitMiddleware(run_limit=1)` | 一轮最多调用模型一次。查完工具再让模型解释通常需要第二次调用。 |
-
-工具限额默认使用 `exit_behavior="continue"`，超限的工具请求会收到错误反馈，Agent 可以继续作答。工具次数、模型次数和 `recursion_limit` 分别衡量不同的执行量。
+工具限额默认使用 `exit_behavior="continue"`。超限调用会收到错误反馈，Agent 仍可以调用模型作答。
 
 ### 重试与降级
 
-前文用 Runnable 组合重试和备用模型。Agent 里可以用包装钩子实现同样的顺序。下面把 `ModelFallbackMiddleware` 放在外层，`ModelRetryMiddleware` 放在内层。每次走到模型节点，先按内层规则尝试，失败抛到外层后才切到备用模型。
+将 `ModelFallbackMiddleware` 注册在 `ModelRetryMiddleware` 前面。内层先按 `retry_on` 重试，`on_failure="error"` 让失败继续抛给外层。外层 fallback 也可以接手未被 `retry_on` 匹配的异常，备用请求仍会经过内层重试。
 
 ```python
 import os
@@ -1763,61 +1350,9 @@ print("实际响应模型", answer.response_metadata.get("model_name"))
 print(answer.text)
 ```
 
-例如主模型连续两次超时，外层才切换到备用模型。备用请求也会经过内层重试，所以对配置的异常也有一次重试机会。`retry_on` 限制的是重试条件。外层 fallback 仍会处理到达它这一层的模型调用异常。`on_failure="error"` 让重试耗尽后的异常继续抛给外层。
-
-### 清理工具上下文
-
-`ContextEditingMiddleware` 可以压缩发给模型的旧工具结果。下面构造两条带调用 ID 的历史工具消息。超过 token 阈值时，只保留最近一条工具结果的全文，较早的结果在模型请求里被替换成占位文字。
-
-```python
-from langchain.agents import create_agent
-from langchain.agents.middleware import ClearToolUsesEdit, ContextEditingMiddleware, wrap_model_call
-from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-
-
-@wrap_model_call
-def show_tool_results(request, handler):
-    for message in request.messages:
-        if isinstance(message, ToolMessage):
-            print("模型请求", message.tool_call_id, message.text)
-    return handler(request)
-
-
-old_text = "旧馆藏明细。" * 100
-history = [
-    HumanMessage("查一下昨天和今天的馆藏。"),
-    AIMessage("", tool_calls=[{"name": "check_stock", "args": {"day": "昨天"}, "id": "old"}]),
-    ToolMessage(old_text, tool_call_id="old", name="check_stock"),
-    AIMessage("", tool_calls=[{"name": "check_stock", "args": {"day": "今天"}, "id": "recent"}]),
-    ToolMessage("今天可借 2 本。", tool_call_id="recent", name="check_stock"),
-    HumanMessage("用今天的数据回答。"),
-]
-model = FakeMessagesListChatModel(responses=[AIMessage("今天可借 2 本。")])
-agent = create_agent(
-    model=model,
-    middleware=[
-        ContextEditingMiddleware(edits=[
-            ClearToolUsesEdit(trigger=50, keep=1, placeholder="[旧结果已省略]"),
-        ]),
-        show_tool_results,
-    ],
-)
-result = agent.invoke({"messages": history})
-for message in result["messages"]:
-    if isinstance(message, ToolMessage) and message.tool_call_id == "old":
-        print("状态中旧结果的字符数", len(message.text))
-
-# 模型请求 old [旧结果已省略]
-# 模型请求 recent 今天可借 2 本。
-# 状态中旧结果的字符数 600
-```
-
-`trigger` 用来判断是否需要缩减输入。`keep=1` 保留最近一项工具结果。占位消息继续带原来的 `tool_call_id`，而 Agent 状态仍保存原文。
-
 ### 工具筛选与模拟
 
-`LLMToolSelectorMiddleware` 先用模型筛选候选工具，再把选中的工具交给主模型。`LLMToolEmulator` 在执行阶段拦截指定工具，让模型生成一份模拟结果。下面切换 `mode`，用本地函数里的打印观察库存工具是否实际执行。
+`LLMToolSelectorMiddleware` 先调用模型，在候选工具里筛出最多 `max_tools` 个交给主模型。`LLMToolEmulator` 则拦截指定的执行请求，由模型生成模拟结果。切换下面的 `mode` 可以从打印记录看出真实库存函数是否执行。
 
 ```python
 import os
@@ -1877,25 +1412,21 @@ for message in result["messages"]:
         print("工具结果", message.text)
 ```
 
-`selector` 模式中，如果选中了库存工具并由主模型调用，会打印「执行本地库存函数」。`emulator` 模式中，同一个工具请求会得到模拟文字，本地函数的打印也不会出现。两种模式都可能增加模型调用，模拟输出适合测试流程。 [LangChain 内置中间件](https://docs.langchain.com/oss/python/langchain/middleware/built-in)
+### 待办清单
 
-
+通过 `middleware=[TodoListMiddleware()]` 注册 `write_todos`，中间件会在包装模型请求时加入计划指令。`write_todos` 每次调用都整体替换状态中的 `todos`。`result.get("todos", [])` 返回清单，清单项状态为 `pending`、`in_progress` 或 `completed`。
 
 ## 七、记忆、状态
 
-### 存储分工
-
-| 数据 | 常用存储 | 怎么读 |
+| 数据 | 存储 | 读取方式 |
 | --- | --- | --- |
-| Agent 的运行状态 | LangGraph checkpointer | 按 `thread_id` 恢复，或按 `checkpoint_id` 查看旧状态。 |
-| 前端展示的全部问答 | 应用的 `chat_messages` 表 | 按业务会话 ID 和消息序号分页。 |
-| 以后跨会话用到的偏好和事实 | 应用业务表或 LangGraph Store | 按用户命名空间与键取值，或者相关性检索。 |
-
-例如用户问了十轮，页面可以从业务聊天表展示完整问答，Agent 可以从检查点恢复「旧历史摘要 + 最近几轮」。用户换个会话后，想继续沿用「尽量简洁」的偏好，就按用户 ID 从 Store 读取。
+| Agent 运行状态 | LangGraph checkpointer | 用 `thread_id` 恢复，指定 `checkpoint_id` 读取旧快照。 |
+| 前端展示的完整问答 | 应用的 `chat_messages` 表 | 按业务会话 ID 和消息序号分页。 |
+| 跨会话的偏好和事实 | 应用业务表或 LangGraph Store | 按用户命名空间和键读取，或做相关性检索。 |
 
 ### 短期记忆
 
-在同一个 `thread_id` 上连续调用两次，checkpointer 会恢复上一轮的状态。下面用固定回复演示，观察两轮问答怎样合并到同一份消息列表里。
+接入 checkpointer 后，同一 `thread_id` 的下一次调用只需要提交新问题。Agent 恢复上一次的状态，由消息 reducer 合并新消息。`get_state(config)` 读取当前快照，`get_state_history(config)` 从新到旧枚举历史快照。`InMemorySaver` 把这些数据留在进程内。
 
 ```python
 from langchain.agents import create_agent
@@ -1931,16 +1462,13 @@ ai 你叫小王。
 新线程状态 {}
 ```
 
-应用第二次只传新问题。Agent 恢复已有消息后，用消息合并规则把新消息追加到列表。用 `get_state(config)` 看当前快照，用 `get_state_history(config)` 看历次快照。`InMemorySaver` 把状态保存在当前进程的内存里。
-
 ### 裁剪与摘要
 
-| 做法 | 本轮模型收到什么 | 后续快照保存什么 |
-| --- | --- | --- |
-| `trim_messages` 后用 `request.override` | 按本次预算选出来的近期消息。 | 原有历史与本轮新消息。 |
-| `SummarizationMiddleware` | 摘要和近期消息。 | 摘要、近期消息和之后新增的消息，从该快照继续运行。 |
+在 `wrap_model_call` 中用 `trim_messages()` 裁剪，再通过 `request.override(messages=...)` 提交给模型，只影响当前请求。`SummarizationMiddleware` 在模型节点前运行，将旧消息替换为摘要，后续快照从摘要和保留的近期消息继续累积。
 
-下面给两个 Agent 传入相同的三条历史消息，分别打印模型输入和检查点。模型与摘要模型都使用固定回复。
+`trigger` 设定触发阈值，`keep` 设定保留窗口，均可按消息条数或 token 配置。切分时会考虑工具请求与结果的配对。`model` 指定摘要模型，`token_counter` 负责计数或估算，`summary_prompt` 用 `{messages}` 插入待压缩的历史，可明确要求保留用户目标和约束。
+
+下面用同样的三条历史消息分别运行两种处理。摘要以带 `lc_source="summarization"` 的 `HumanMessage` 写入状态。
 
 ```python
 from langchain.agents import create_agent
@@ -1997,11 +1525,55 @@ for label, middleware in [("请求裁剪", trim_request), ("历史摘要", summa
 # 快照第一条 'Here is a summary of the conversation to date:\n\n用户名叫小王。'
 ```
 
-裁剪示例只改了当前模型请求，运行完成后快照里还有三条原始消息和一条新回复。摘要示例把旧问答替换成摘要，最新快照里留下摘要、最后一条问题和新回复。在这里，摘要以带 `lc_source="summarization"` 的 `HumanMessage` 保存。
+`ContextEditingMiddleware` 的 `ClearToolUsesEdit` 用于缩短旧工具结果。达到 `trigger` 的 token 阈值后，`keep=1` 保留最近一项工具结果，其余结果替换为占位文字。占位消息沿用原 `tool_call_id`，Agent 状态仍保存原文。
+
+```python
+from langchain.agents import create_agent
+from langchain.agents.middleware import ClearToolUsesEdit, ContextEditingMiddleware, wrap_model_call
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+
+@wrap_model_call
+def show_tool_results(request, handler):
+    for message in request.messages:
+        if isinstance(message, ToolMessage):
+            print("模型请求", message.tool_call_id, message.text)
+    return handler(request)
+
+
+old_text = "旧馆藏明细。" * 100
+history = [
+    HumanMessage("查一下昨天和今天的馆藏。"),
+    AIMessage("", tool_calls=[{"name": "check_stock", "args": {"day": "昨天"}, "id": "old"}]),
+    ToolMessage(old_text, tool_call_id="old", name="check_stock"),
+    AIMessage("", tool_calls=[{"name": "check_stock", "args": {"day": "今天"}, "id": "recent"}]),
+    ToolMessage("今天可借 2 本。", tool_call_id="recent", name="check_stock"),
+    HumanMessage("用今天的数据回答。"),
+]
+model = FakeMessagesListChatModel(responses=[AIMessage("今天可借 2 本。")])
+agent = create_agent(
+    model=model,
+    middleware=[
+        ContextEditingMiddleware(edits=[
+            ClearToolUsesEdit(trigger=50, keep=1, placeholder="[旧结果已省略]"),
+        ]),
+        show_tool_results,
+    ],
+)
+result = agent.invoke({"messages": history})
+for message in result["messages"]:
+    if isinstance(message, ToolMessage) and message.tool_call_id == "old":
+        print("状态中旧结果的字符数", len(message.text))
+
+# 模型请求 old [旧结果已省略]
+# 模型请求 recent 今天可借 2 本。
+# 状态中旧结果的字符数 600
+```
 
 ### MySQL 持久化
 
-先创建目标数据库，把 MySQL 连接串加入 `.env` 文件。`PyMySQLSaver` 由 `langgraph-checkpoint-mysql[pymysql]` 提供。调用 `saver.setup()` 会在该数据库创建或迁移检查点表。
+先创建目标数据库，再把 DSN 写入 `.env`。`PyMySQLSaver` 由 `langgraph-checkpoint-mysql[pymysql]` 提供，首次使用或升级后调用 `saver.setup()`。示例的第二次对话触发摘要，重连后用同一 `thread_id` 读回状态，并按时间顺序打印 C1 到 C8 的实际检查点 ID。
 
 ```dotenv
 MEMORY_MYSQL_DSN=mysql://user:password@127.0.0.1:3306/langchain_memory
@@ -2060,24 +1632,26 @@ with PyMySQLSaver.from_conn_string(dsn) as saver:
 # ai '你叫小王。'
 ```
 
-第一次连接写入两轮对话，第二轮触发摘要。重新连接后，使用相同的 `thread_id` 读回当前状态和旧快照。`get_state_history()` 先返回最新的快照，示例倒过来打印，方便按时间对应下面的 C1 到 C8。查询 SQL 时使用打印出来的线程 ID。
+#### 检查点表
 
-### 检查点表
-
-下表以 `langgraph-checkpoint-mysql 3.0.0` 的表结构为例。`setup()` 创建或迁移检查点表。
+以下字段以 `langgraph-checkpoint-mysql 3.0.0` 为例。
 
 | 表名 | 主要字段与职责 |
 | --- | --- |
 | `checkpoints` | `checkpoint_id` 标识状态快照，`parent_checkpoint_id` 指向产生它的上一份快照。`checkpoint.channel_versions` 记录各字段版本，简单的标量值可以放进 `checkpoint.channel_values`。 |
 | `checkpoint_blobs` | 按 `channel` 和 `version` 保存序列化的字段值。`channel="messages"` 的一个版本保存当时完整的消息列表，示例里用 MessagePack 编码。 |
 | `checkpoint_writes` | 保存基于某份快照执行的任务写入。`checkpoint_id`、`task_id`、`idx` 定位一次写入，`channel`、`type` 和 `blob` 描述写入的字段、编码和值。 |
-| `checkpoint_migrations` | `v` 记录已执行的表结构迁移编号。`setup()` 根据当前最大编号选择后续 SQL。 |
+| `checkpoint_migrations` | `v` 记录已执行的表结构迁移编号。 |
 
-三张状态表都用 `thread_id` 和检查点的命名空间关联。读取快照时，先从 `checkpoints.checkpoint.channel_versions` 找到 `messages` 的版本，再按 `channel=messages` 和该版本找到 blob。多个快照可以引用同一版本，例如下面的 C2 和 C3。
+读取 `messages` 时，先取 `checkpoints.checkpoint.channel_versions.messages`，再用 `thread_id`、检查点命名空间、`channel` 和版本匹配 `checkpoint_blobs`。消息未变更的快照可以引用同一版本。迁移时，`setup()` 从 `checkpoint_migrations` 读取最大 `v`，按顺序执行尚未应用的 SQL，每条成功后登记编号。示例使用的 3.0.0 在 MySQL 中执行完迁移后，`MAX(v)` 为 `21`。
 
-### 摘要时间线
+```sql
+SELECT MAX(v) AS current_version FROM checkpoint_migrations;
+```
 
-这是上面 MySQL 示例生成的两轮对话，表里的 C1 到 C8 对应示例打印的快照顺序。U1 是「我叫小王」，A1 是「记住了，小王」，U2 是「我叫什么」，A2 是「你叫小王」。达到三条消息时触发摘要，保留最新一条，S 代表摘要「用户名叫小王」。
+#### 摘要时间线
+
+U1、U2 是两轮用户输入，A1、A2 是对应的模型回复，S 是摘要。第一轮输入先写入 `__start__` channel，起始节点提交后由 reducer 合并进 `state["messages"]`。第二轮合并后达到三条消息，触发摘要并保留 U2。
 
 | 步骤 | `checkpoint_writes` 写入 | `checkpoint_blobs` 新增内容 | `checkpoints` 结果 |
 | --- | --- | --- | --- |
@@ -2090,25 +1664,11 @@ with PyMySQLSaver.from_conn_string(dsn) as saver:
 | 生成摘要 | 中间件基于 C6 提交清除指令、S 和 U2 | M4 = `[S, U2]` | C7 指向 M4，父快照 C6 |
 | 模型回复 A2 | 模型基于 C7 提交 `[A2]` | M5 = `[S, U2, A2]` | C8 指向 M5，父快照 C7 |
 
-「合并 U1」指消息 reducer 把 U1 加入 `state["messages"]`。收到输入时，U1 先保存在 `__start__` channel。起始节点提交消息后，新快照 C2 才能通过 M1 读到消息列表。摘要后仍可以沿父快照回到 C6，读取 M3 中的原始对话。
+摘要节点在 C6 对应的 `checkpoint_writes` 中提交清除指令和 `[S, U2]`。reducer 应用这份更新后，C7 的 `checkpoint.channel_versions.messages` 指向新 blob M4，其中保存完整的 `[S, U2]`。只要 C6 和 M3 还在，就能顺着 `parent_checkpoint_id` 回读摘要前的历史。
 
-#### 摘要前后的表字段
+#### SQL 查询
 
-下面把实际编号缩写为 C6、C7 和 M3、M4，省略与这次状态变更无关的字段。真实行中的 `blob` 为序列化数据。
-
-| 表 | 选取的字段和值 |
-| --- | --- |
-| `checkpoints` | `checkpoint_id=C6, parent_checkpoint_id=C5, checkpoint.channel_versions.messages=M3` |
-| `checkpoint_blobs` | `channel=messages, version=M3, type=msgpack, blob=编码后的 [U1, A1, U2]` |
-| `checkpoint_writes` | `checkpoint_id=C6, task_id=本次摘要节点任务 ID, channel=messages`。写入值包含清除指令及新列表的消息。 |
-| `checkpoints` | `checkpoint_id=C7, parent_checkpoint_id=C6, checkpoint.channel_versions.messages=M4` |
-| `checkpoint_blobs` | `channel=messages, version=M4, type=msgpack, blob=编码后的 [S, U2]` |
-
-C6 对应完整的三条消息，C7 对应摘要和最新问题。C6 下的 `checkpoint_writes` 记录的是节点从 C6 出发执行后提交的更新。更新经过消息合并规则后，C7 才引用完整的新列表。只要旧快照和对应 blob 还在，就可以读取摘要前的状态。摘要控制的是当前上下文长度。
-
-### SQL 查询
-
-把下面的线程 ID 替换成示例输出的实际值，在同一个数据库执行。结果按时间顺序显示每个快照、父快照和 `messages` 对应的 blob。C2 和 C3 的消息版本相同，C6 和 C7 的消息版本不同。
+把线程 ID 换成示例输出的实际值，查询根命名空间下每份快照所引用的消息 blob。`LEFT JOIN` 保留尚无消息 blob 的起始快照。
 
 ```sql
 SELECT c.checkpoint_id, c.parent_checkpoint_id, b.version, b.type,
@@ -2124,7 +1684,7 @@ WHERE c.thread_id = '替换成示例打印的线程 ID'
 ORDER BY c.checkpoint_id;
 ```
 
-要看摘要节点提交了什么，用示例打印的 C6 的实际 `checkpoint_id` 查该节点保存的任务写入。下面只列消息 channel。
+用 C6 的实际 `checkpoint_id` 查询摘要节点提交的消息写入。
 
 ```sql
 SELECT w.task_id, w.idx, w.channel, w.type, OCTET_LENGTH(w.`blob`) AS bytes
@@ -2136,21 +1696,11 @@ WHERE w.thread_id = '替换成示例打印的线程 ID'
 ORDER BY w.task_id, w.idx;
 ```
 
-需要看消息正文时，可以从 `get_state_history(config)` 取得目标快照的 `snapshot.config`，再用 `agent.get_state(snapshot.config).values["messages"]` 读取解码后的完整列表。
-
-### 表结构迁移
-
-`setup()` 会读取已执行的最大迁移编号，并按顺序运行包内更新的迁移 SQL。SQL 执行成功后，相应编号才写入 `checkpoint_migrations`。
-
-```sql
-SELECT MAX(v) AS current_version FROM checkpoint_migrations;
-```
-
-例如当前是 `v=21`，将来的包新增第 22、23 号迁移时，下一次 `setup()` 会按顺序执行这两条。旧行是否发生变化取决于 SQL。新增索引会把已有记录纳入索引。消息正文是否需要转换，则由具体的数据迁移决定。
+需要解码后的正文时，可从 `get_state_history(config)` 取得目标快照的 `snapshot.config`，再读取 `agent.get_state(snapshot.config).values["messages"]`。
 
 ### 长期记忆
 
-用户说「以后回答尽量简洁」时，应用可以把稳定偏好写入 Store。下面模拟一次偏好设置和一次全新的学习会话。两个会话用不同 `thread_id`，通过同一个 `user_id` 访问同一份偏好。
+两个会话使用不同的 `thread_id`，通过同一个 `user_id` 共享偏好。应用将偏好写入 `(user_id, "preferences")` 命名空间下的 `answer_style` 键，动态提示词在新的学习线程中读取它。下面从应用层调用 `store.put()`，也可以由工具通过 `ToolRuntime.store` 写入。示例用的 `InMemoryStore` 随进程退出而清空。
 
 ```python
 from dataclasses import dataclass
@@ -2213,11 +1763,9 @@ print("学习线程消息数", len(result["messages"]))
 print(result["messages"][-1].text)
 ```
 
-偏好放在 `(user_id, "preferences")` 命名空间下，用固定键 `answer_style` 更新。新的学习线程只有自己的问题和回复，动态提示词通过共享 Store 取到「简洁」。示例在应用层调用 `store.put()`。如果由工具负责保存，也可以通过 `ToolRuntime.store` 写入。进程重启后仍要保留偏好时，可以接入持久化 Store 或业务库。
-
 ### 语义检索
 
-已知键用 `get(namespace, key)`。从一组笔记里按主题找资料时，则在 Store 上配置 embedding 索引，调用 `search(namespace, query="迭代器", limit=2)`。
+知道键就用 `get(namespace, key)`。按主题查询时，在 Store 的 `index` 中配置 `fields`、`dims` 和 `embed`，用同一套 embedding 写入和检索。示例手写二维向量来观察 `search(namespace, query=..., limit=2)` 的排序。`limit` 限制候选数，示例仍会返回得分为 0 的结果。
 
 ```python
 from langgraph.store.memory import InMemoryStore
@@ -2236,32 +1784,24 @@ for item in notes.search(namespace, query="迭代器", limit=2):
     print(item.key, item.score, item.value["text"])
 ```
 
-上面的向量函数给「迭代器」和「生成器」相同的二维向量方向，数据库笔记在另一方向，因此「生成器每次产出一个值」排在数据库笔记前面。这里 `limit=2` 也返回了得分为 0 的候选。应用可以根据实际场景筛选分数。这里的向量是为展示排序而手写的。实际应用的语义索引需要选择文本字段、匹配维度，并用同一个 embedding 配置做写入和查询。
-
-
-
 ## 八、RAG
-
-### 入库与问答
-
-RAG 是先查资料，再让模型结合查到的内容回答。入库可以提前完成，问答时复用已经建好的索引。
 
 ```text
 入库  文件 → 解析 → 切分 → 向量化 → 写入索引
 问答  问题 → 检索 → 拿到片段及出处 → 交给模型回答
 ```
 
-LangChain 用 `Document` 表示一段资料。`page_content` 放正文，`metadata` 放文件名、章节或页码。后面要定位引用，入库时就需要把这些出处一起保留下来。
+LangChain 的 `Document.page_content` 放参与检索的正文，`metadata` 保留生成引用和回查原文需要的文件名、章节或页码。
 
 ### 文件加载
+
+下面用 `python-docx`、`python-pptx` 和 `pypdf` 读取运行目录中的文件。表格按行转成文本，来源文件和位置写入 `Document.metadata`。
 
 | 格式 | 基础加载能得到什么 | 还需要额外解析的内容 |
 | --- | --- | --- |
 | DOCX | 按 Word 正文顺序读取段落和表格。 | 标题层级、合并单元格、表头与行列关系。 |
 | PPTX | 按幻灯片读取文本框和表格。 | 嵌套图形、流程图、图片中的信息。 |
 | PDF | 按页读取文字层。 | 扫描页 OCR、双栏阅读顺序和跨页表格。 |
-
-把要读取的 `.docx`、`.pptx` 或文字型 `.pdf` 放到运行目录。下面按文件类型提取正文，并保留来源和位置。依赖分别是 `python-docx`、`python-pptx` 和 `pypdf`。
 
 ```python
 from collections.abc import Iterator
@@ -2323,11 +1863,9 @@ for path in sorted(Path(".").iterdir()):
             print(doc.metadata, doc.page_content[:80])
 ```
 
-比如从 PDF 第 2 页提取出的正文会带 `{"source": "设备借用.pdf", "page": 2}`。这段代码把表格按行转成可读文本。遇到需要识别表头、合并关系或页面坐标的文档，可以用后面的结构化解析方式。
-
 ### 文档切分
 
-先按标题划分章节，再在每个章节里给过长的正文设长度上限。这样短章可以保持完整，长章拆出的块仍带原章节名。
+对 Markdown 先用 `MarkdownHeaderTextSplitter` 分章节，再用 `RecursiveCharacterTextSplitter` 拆长段。这里的 `chunk_size` 按字符计，`chunk_overlap` 设定块间重叠，实际边界取决于分隔符。`split_documents()` 会保留来源和章节元数据。
 
 ```python
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
@@ -2360,68 +1898,9 @@ for chunk in chunks:
 设备借用 投影遥控器需要在当天 17:30 前归还。
 ```
 
-这里的 `chunk_size` 按字符计，`chunk_overlap` 给相邻块保留重复内容的空间，实际边界取决于分隔符。`split_documents()` 会保留来源元数据。表格要保留表头和对应行，适合先按文档结构解析再切分。
+### Docling 结构与切块
 
-### 向量入库
-
-索引时将文档正文转成向量，查询时用同一个 embedding 把问题转成向量。下面用两个主题维度演示这一步，并用 Chroma 写入磁盘、重新打开集合、按栏目过滤。
-
-```python
-from tempfile import TemporaryDirectory
-
-from langchain_chroma import Chroma
-from langchain_core.documents import Document
-from langchain_core.embeddings import Embeddings
-
-
-class TopicEmbeddings(Embeddings):
-    """用两个主题的词汇重合演示向量检索。"""
-
-    def embed_query(self, text: str) -> list[float]:
-        return [
-            float("作业" in text),
-            float("设备" in text or "遥控器" in text),
-        ]
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [self.embed_query(text) for text in texts]
-
-
-docs = [
-    Document(page_content="作业补交截止到下一周周三 20:00。", metadata={"section": "作业补交"}),
-    Document(page_content="投影遥控器当天 17:30 前归还。", metadata={"section": "设备借用"}),
-]
-embedding = TopicEmbeddings()
-
-with TemporaryDirectory() as index_dir:
-    Chroma.from_documents(
-        documents=docs,
-        embedding=embedding,
-        ids=["homework-01", "equipment-01"],
-        collection_name="study-handbook",
-        persist_directory=index_dir,
-    )
-    store = Chroma(
-        collection_name="study-handbook",
-        embedding_function=embedding,
-        persist_directory=index_dir,
-    )
-    matches = store.similarity_search_with_score(
-        "投影遥控器几点归还？",
-        k=1,
-        filter={"section": "设备借用"},
-    )
-    for doc, distance in matches:
-        print(doc.id, distance, doc.page_content)
-
-# equipment-01 0.0 投影遥控器当天 17:30 前归还。
-```
-
-`persist_directory` 指向索引目录。上面用临时目录演示写入和重开，长期保存时换成固定目录和固定集合名。Chroma 的这个接口返回距离，例子里同一主题的两个向量相同，距离为零。实际应用可以换成语义 embedding，并用真实问题检查候选的相关性。`k` 控制召回数量，过滤字段控制搜索范围。
-
-### Docling 结构
-
-Docling 将文档转成 `DoclingDocument`。`body.children` 按解析出的阅读顺序引用正文元素。元素内容单独保存在 `texts`、`tables` 等列表中。表格有单元格与行列信息，`prov` 记录页码和可用的页面位置。下面是一个简化的结构片段。
+对于表格，检索时需要保留表头与行列关系，回查时还需要页码和元素引用。Docling 的 `body.children` 按解析后的阅读顺序引用元素，正文和表格分别存在 `texts`、`tables` 等列表中。`prov` 记录页码和可用的页面坐标。
 
 ```json
 {
@@ -2450,13 +1929,7 @@ Docling 将文档转成 `DoclingDocument`。`body.children` 按解析出的阅�
 }
 ```
 
-这里 `#/tables/0` 指到本份文档的第一个表格。向量命中某个块后，可以用它的元素引用回到整张表，按行列提取相关内容。
-
-### 结构化切块
-
-`HybridChunker` 先使用文档的元素和标题结构，再按 tokenizer 的预算拆分过长的块。标题和图注相同的相邻短块可以合并。表格跨多个块时可以重复表头，避免单独一行失去列名。
-
-下面需要 `docling` 和一份本地 PDF，首次运行可能会下载解析模型和 tokenizer。例子只解析一次，将同一个 `DoclingDocument` 用于导出结构和切块。
+`HybridChunker` 按文档结构和 tokenizer 预算切块。标题和图注相同的相邻短块可以合并，表格切块时可以重复表头。`contextualize(chunk)` 把标题等上下文加回检索文本，`chunk.meta.doc_items` 则保留来源元素。这段代码需要 `docling` 和本地 PDF，首次运行可能下载解析模型和 tokenizer。
 
 ```python
 from itertools import islice
@@ -2476,20 +1949,11 @@ for chunk in islice(chunker.chunk(dl_doc=structured), 3):
     print("关联元素", [item.self_ref for item in chunk.meta.doc_items])
 ```
 
-`contextualize(chunk)` 将标题等上下文加入块文本。`chunk.meta.doc_items` 保留这个块来自哪些元素。只需要 LangChain `Document` 时，可以用 `langchain-docling` 提供的 `DoclingLoader`。
-
-| DoclingLoader 模式 | 下游结果 |
-| --- | --- |
-| `DOC_CHUNKS` | 每块一个 `Document`。默认用 `HybridChunker`，`page_content` 已包含上下文，可直接向量化。 |
-| `MARKDOWN` | 每个输入文件生成一个 Markdown `Document`，可再用标题或长度切分。 |
-
-`DOC_CHUNKS` 的原始元素引用可以从 `document.metadata["dl_meta"]["doc_items"]` 的各个 `self_ref` 读取。一个块可能对应多个元素，保存引用时应保留所需的全部引用。
+只需要 LangChain `Document` 时，可以使用 `langchain-docling` 的 `DoclingLoader`。`DOC_CHUNKS` 默认用 `HybridChunker`，每块生成一个带上下文的 `Document`，元素引用可以从 `document.metadata["dl_meta"]["doc_items"]` 的各个 `self_ref` 取得。`MARKDOWN` 将每份输入生成一个 Markdown `Document`，供应用自行切分。
 
 ### 回查原文
 
-向量索引里放可检索的块文本和定位字段。完整 Docling JSON 可以按带版本的 `doc_id` 单独保存。例如搜到「投影遥控器 17:30 前归还」这一行后，想同时对比其他设备，可以按块的 `item_ref` 取回整张表。
-
-下面手工构造一个简化的 Docling JSON 和一个模拟的命中块。换成实际应用时，`originals` 可以是应用的文档存储，`hit` 是向量检索返回的块。
+向量索引保存块正文及定位字段，完整 Docling JSON 可用带版本的 `doc_id` 另存。命中下面的遥控器归还时间后，用块的 `item_ref` 找到 `#/tables/0`，即可取出整张表一起比较其他设备。这段代码用手工构造的数据演示，不依赖解析器。实际入库时，一块对应多个元素就保存所需的全部引用，并保证索引与源 JSON 出自同一次解析，重新解析可能改变元素编号。
 
 ```python
 from langchain_core.documents import Document
@@ -2542,11 +2006,64 @@ for row in grid:
 # 扩音器 | 当天 18:00 前
 ```
 
-`item_ref` 是应用字段，这里只记录一个引用。回查由应用决定，可以取原表、同章节的相邻块或更多相关行。重新解析文件时元素的编号可能变化，索引中的引用应与保留的 Docling JSON 来自同一次解析。
+### 向量入库
+
+用同一个 embedding 处理入库正文和查询。下面用手写的主题向量演示 Chroma 的持久化、重开集合和按栏目过滤。长期保存时用固定的 `persist_directory` 和集合名。`similarity_search_with_score()` 返回距离，示例里相同向量的距离是零。`k` 控制候选数，`filter` 限定搜索范围。
+
+```python
+from tempfile import TemporaryDirectory
+
+from langchain_chroma import Chroma
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
+
+
+class TopicEmbeddings(Embeddings):
+    """用两个主题的词汇重合演示向量检索。"""
+
+    def embed_query(self, text: str) -> list[float]:
+        return [
+            float("作业" in text),
+            float("设备" in text or "遥控器" in text),
+        ]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self.embed_query(text) for text in texts]
+
+
+docs = [
+    Document(page_content="作业补交截止到下一周周三 20:00。", metadata={"section": "作业补交"}),
+    Document(page_content="投影遥控器当天 17:30 前归还。", metadata={"section": "设备借用"}),
+]
+embedding = TopicEmbeddings()
+
+with TemporaryDirectory() as index_dir:
+    Chroma.from_documents(
+        documents=docs,
+        embedding=embedding,
+        ids=["homework-01", "equipment-01"],
+        collection_name="study-handbook",
+        persist_directory=index_dir,
+    )
+    store = Chroma(
+        collection_name="study-handbook",
+        embedding_function=embedding,
+        persist_directory=index_dir,
+    )
+    matches = store.similarity_search_with_score(
+        "投影遥控器几点归还？",
+        k=1,
+        filter={"section": "设备借用"},
+    )
+    for doc, distance in matches:
+        print(doc.id, distance, doc.page_content)
+
+# equipment-01 0.0 投影遥控器当天 17:30 前归还。
+```
 
 ### 两步 RAG
 
-两步 RAG 的检索顺序由程序确定。下面的完整例子自带两段资料，先检索，再把命中的正文和编号一起交给 DeepSeek。准备好 `.env` 后，可以单独运行。
+程序先调用 retriever，再把命中文本连同出处编号交给模型。如果固定一次检索就能拿到证据，这条路径更容易调试。排查时先看打印的 `context` 是否包含答案，再核对回复中的引用编号。
 
 ```python
 import os
@@ -2622,11 +2139,9 @@ print("回答", answer.text)
 回答 作业补交截止到下一周周三 20:00。[1]
 ```
 
-排查效果时先看打印的片段是否足以回答问题，再核对回答有没有正确引用。向量库返回候选意味着找到了距离较近的块。应用仍需判断片段有没有真正覆盖问题。
-
 ### Agent RAG
 
-给 Agent 提供检索工具后，由模型决定先查什么、接下来用什么词补查。这个练习里，用户只知道项目名称。模型先查目录得到 `UAT-3`，再拿这个环境编号查资料。第二次查询的输入来自第一次的结果。
+将检索做成工具后，由 Agent 决定查询时机和查询词，每次检索仍是普通向量查询。下面的问题只给了项目名称，Agent 先查目录拿到 `UAT-3`，再用这个编号查访问规则。如果用户已提供环境编号，可以直接查规则。
 
 ```python
 import os
@@ -2729,5 +2244,3 @@ print("回答", result["messages"][-1].text)
 查询规则 UAT-3 → [环境规则 AC-03] UAT-3 在周六、周日访问前需要审批。
 回答 项目 Alpha 的测试环境是 UAT-3，周六需先获审批才能访问。[项目目录 PX-01][环境规则 AC-03]
 ```
-
-如果用户已经提供环境编号，Agent 可以直接查规则。Agent RAG 的区别在于**检索时机和查询词由 Agent 决定**。每一次具体检索仍由普通向量查询完成。已知一次检索就能取得所需证据时，两步 RAG 更容易调试。
