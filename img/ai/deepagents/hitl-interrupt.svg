@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="520" viewBox="0 0 1080 520" role="img">
+<title>工具调用怎样中断与恢复</title><desc>源码流程 · 默认批次中断。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="518" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">源码流程 · 默认批次中断</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">工具调用怎样中断与恢复</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M 324 176 L 391.0 176.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 684 176 L 751.0 176.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 900 221 L 900.0 330.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="957" y="278" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">提交恢复决定</text>
+<path d="M 756 379 L 689.0 379.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 396 379 L 329.0 379.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="36" y="132" width="288" height="89" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="49" y="146" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="63" y="164" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">模型提出工具调用</text>
+<text x="63" y="192" fill="#304358" font-size="19" font-weight="400" text-anchor="start">中间件检查中断配置</text>
+<rect x="396" y="132" width="288" height="89" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="409" y="146" width="4" height="22" rx="2" fill="#604796"/>
+<text x="423" y="164" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">interrupt</text>
+<text x="423" y="192" fill="#304358" font-size="19" font-weight="400" text-anchor="start">保存检查点并暂停</text>
+<rect x="756" y="132" width="288" height="89" rx="12" fill="#fbe9d7" stroke="#8e5329" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="769" y="146" width="4" height="22" rx="2" fill="#8e5329"/>
+<text x="783" y="164" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">应用中断处理界面</text>
+<text x="783" y="192" fill="#304358" font-size="19" font-weight="400" text-anchor="start">展示工具、参数和选项</text>
+<rect x="756" y="335" width="288" height="89" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="769" y="349" width="4" height="22" rx="2" fill="#604796"/>
+<text x="783" y="367" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">沿用原 thread</text>
+<text x="783" y="395" fill="#304358" font-size="19" font-weight="400" text-anchor="start">Command 携带恢复决定</text>
+<rect x="396" y="335" width="288" height="89" rx="12" fill="#fbe9d7" stroke="#8e5329" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="409" y="349" width="4" height="22" rx="2" fill="#8e5329"/>
+<text x="423" y="367" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">处理中断决定</text>
+<text x="423" y="395" fill="#304358" font-size="19" font-weight="400" text-anchor="start">执行、拒绝或代答</text>
+<rect x="36" y="335" width="288" height="89" rx="12" fill="#def2ef" stroke="#1f6961" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="49" y="349" width="4" height="22" rx="2" fill="#1f6961"/>
+<text x="63" y="367" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">继续 Agent 循环</text>
+<text x="63" y="395" fill="#304358" font-size="19" font-weight="400" text-anchor="start">取得工具结果或替代消息</text>
+<text x="36" y="469" fill="#304358" font-size="18" font-weight="400" text-anchor="start">中断处理页面由应用提供；恢复使用原 thread，外部写入仍需要幂等控制。</text>
+<circle cx="43" cy="486" r="6" fill="#31588c"/>
+<text x="56" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+<circle cx="239" cy="486" r="6" fill="#604796"/>
+<text x="252" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="435" cy="486" r="6" fill="#8e5329"/>
+<text x="448" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">执行与交互</text>
+<circle cx="631" cy="486" r="6" fill="#1f6961"/>
+<text x="644" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">工具与技能</text>
+</g></svg>

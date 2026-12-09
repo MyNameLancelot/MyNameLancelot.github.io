@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="518" viewBox="0 0 1080 518" role="img">
+<title>一次请求如何经过模型和工具</title><desc>执行流程 · 模型、工具与状态。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="516" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">执行流程 · 模型、工具与状态</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">一次请求如何经过模型和工具</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M 330 170 L 391.0 170.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 682 170 L 743.0 170.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 896 214 L 896.0 311.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="972" y="269" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">有工具调用</text>
+<path d="M 748 358 L 687.0 358.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 539 316 L 539.0 219.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="447" y="268" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">带着结果继续判断</text>
+<path d="M 1045 166 L 1058 166 L 1058 429 L 182 429 L 182.0 408.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="329" y="422" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">完成任务</text>
+<rect x="35" y="127" width="295" height="87" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="48" y="141" width="4" height="22" rx="2" fill="#604796"/>
+<text x="62" y="159" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">接收任务与已有状态</text>
+<text x="62" y="187" fill="#304358" font-size="19" font-weight="400" text-anchor="start">把用户要求记入消息列表</text>
+<rect x="396" y="127" width="286" height="87" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="409" y="141" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="423" y="159" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">调用模型</text>
+<text x="423" y="187" fill="#304358" font-size="19" font-weight="400" text-anchor="start">读取任务、资料和工具说明</text>
+<rect x="748" y="127" width="297" height="87" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="761" y="141" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="775" y="159" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">判断下一步</text>
+<text x="775" y="187" fill="#304358" font-size="19" font-weight="400" text-anchor="start">调用工具或给出最终回答</text>
+<rect x="748" y="316" width="297" height="87" rx="12" fill="#def2ef" stroke="#1f6961" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="761" y="330" width="4" height="22" rx="2" fill="#1f6961"/>
+<text x="775" y="348" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">执行工具</text>
+<text x="775" y="376" fill="#304358" font-size="19" font-weight="400" text-anchor="start">调用搜索、文件等工具</text>
+<rect x="396" y="316" width="286" height="87" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="409" y="330" width="4" height="22" rx="2" fill="#604796"/>
+<text x="423" y="348" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">保存工具结果</text>
+<text x="423" y="376" fill="#304358" font-size="19" font-weight="400" text-anchor="start">更新状态，供模型继续使用</text>
+<rect x="35" y="316" width="295" height="87" rx="12" fill="#eaf0f3" stroke="#526775" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="48" y="330" width="4" height="22" rx="2" fill="#526775"/>
+<text x="62" y="348" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">返回回答</text>
+<text x="62" y="376" fill="#304358" font-size="19" font-weight="400" text-anchor="start">本次任务结束</text>
+<text x="35" y="460" fill="#304358" font-size="18" font-weight="400" text-anchor="start">图中展示常见执行过程。人工中断可以暂停任务，异常由相应的错误处理流程接管。</text>
+<circle cx="43" cy="484" r="6" fill="#604796"/>
+<text x="56" y="489" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="239" cy="484" r="6" fill="#31588c"/>
+<text x="252" y="489" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+<circle cx="435" cy="484" r="6" fill="#1f6961"/>
+<text x="448" y="489" fill="#304358" font-size="16" font-weight="400" text-anchor="start">工具与技能</text>
+<circle cx="631" cy="484" r="6" fill="#526775"/>
+<text x="644" y="489" fill="#304358" font-size="16" font-weight="400" text-anchor="start">应用与基础设施</text>
+</g></svg>

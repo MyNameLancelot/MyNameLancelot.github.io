@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="533" viewBox="0 0 1080 533" role="img">
+<title>从 Harness 装配到运行时</title><desc>源码分层 · Python SDK 0.7.46。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="531" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">源码分层 · Python SDK 0.7.46</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">从 Harness 装配到运行时</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M 391 215 L 391.0 257.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="477" y="245" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">调用工厂</text>
+<path d="M 391 350 L 391.0 392.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="477" y="380" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">编译状态图</text>
+<path d="M 726 177 L 807.0 177.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 922 301 L 922 244 L 766 244 L 766 197 L 731.0 197.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<rect x="56" y="127" width="670" height="88" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="69" y="141" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="83" y="159" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Deep Agents · create_deep_agent</text>
+<text x="83" y="187" fill="#304358" font-size="19" font-weight="400" text-anchor="start">装配工作区、子 Agent、摘要。按需装配 Skills、Memory、中断</text>
+<rect x="56" y="262" width="670" height="88" rx="12" fill="#def2ef" stroke="#1f6961" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="69" y="276" width="4" height="22" rx="2" fill="#1f6961"/>
+<text x="83" y="294" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">LangChain · create_agent</text>
+<text x="83" y="322" fill="#304358" font-size="19" font-weight="400" text-anchor="start">绑定模型和工具，编排 Middleware hooks，构建工具循环</text>
+<rect x="56" y="397" width="670" height="88" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="69" y="411" width="4" height="22" rx="2" fill="#604796"/>
+<text x="83" y="429" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">LangGraph · CompiledStateGraph</text>
+<text x="83" y="457" fill="#304358" font-size="19" font-weight="400" text-anchor="start">消息与状态通道、条件边、并发、Checkpoint 和中断恢复</text>
+<rect x="812" y="137" width="220" height="83" rx="12" fill="#fbe9d7" stroke="#8e5329" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="825" y="151" width="4" height="22" rx="2" fill="#8e5329"/>
+<text x="839" y="169" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Backend</text>
+<text x="839" y="197" fill="#304358" font-size="19" font-weight="400" text-anchor="start">文件与可选执行</text>
+<rect x="812" y="301" width="220" height="83" rx="12" fill="#eaf0f3" stroke="#526775" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="825" y="315" width="4" height="22" rx="2" fill="#526775"/>
+<text x="839" y="333" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">业务服务</text>
+<text x="839" y="361" fill="#304358" font-size="19" font-weight="400" text-anchor="start">授权、租户与审计</text>
+<circle cx="43" cy="499" r="6" fill="#31588c"/>
+<text x="56" y="504" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+<circle cx="239" cy="499" r="6" fill="#1f6961"/>
+<text x="252" y="504" fill="#304358" font-size="16" font-weight="400" text-anchor="start">工具与技能</text>
+<circle cx="435" cy="499" r="6" fill="#604796"/>
+<text x="448" y="504" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="631" cy="499" r="6" fill="#8e5329"/>
+<text x="644" y="504" fill="#304358" font-size="16" font-weight="400" text-anchor="start">执行与交互</text>
+<circle cx="827" cy="499" r="6" fill="#526775"/>
+<text x="840" y="504" fill="#304358" font-size="16" font-weight="400" text-anchor="start">应用与基础设施</text>
+</g></svg>

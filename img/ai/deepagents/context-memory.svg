@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="538" viewBox="0 0 1080 538" role="img">
+<title>上下文、会话状态与长期记忆</title><desc>机制示意 · 压缩、恢复与记忆加载。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="536" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">机制示意 · 压缩、恢复与记忆加载</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">上下文、会话状态与长期记忆</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M 319 175 L 381.0 175.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 696 175 L 756.0 175.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 177 224 L 177.0 343.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="122" y="285" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">保存快照</text>
+<path d="M 541 224 L 541.0 343.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="444" y="285" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">写入并生成引用</text>
+<path d="M 901 348 L 901.0 229.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<text x="963" y="285" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">注入长期资料</text>
+<rect x="36" y="133" width="283" height="91" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="49" y="147" width="4" height="22" rx="2" fill="#604796"/>
+<text x="63" y="165" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Agent State</text>
+<text x="63" y="193" fill="#304358" font-size="19" font-weight="400" text-anchor="start">消息、任务清单和 State 文件</text>
+<rect x="386" y="133" width="310" height="91" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="399" y="147" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="413" y="165" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">本轮上下文整理</text>
+<text x="413" y="193" fill="#304358" font-size="19" font-weight="400" text-anchor="start">文件引用、摘要、近期消息</text>
+<rect x="761" y="133" width="281" height="91" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="774" y="147" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="788" y="165" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">模型请求</text>
+<text x="788" y="193" fill="#304358" font-size="19" font-weight="400" text-anchor="start">提示词、消息和工具定义</text>
+<rect x="36" y="348" width="283" height="88" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="49" y="362" width="4" height="22" rx="2" fill="#604796"/>
+<text x="63" y="380" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Checkpointer</text>
+<text x="63" y="408" fill="#304358" font-size="19" font-weight="400" text-anchor="start">按 thread 恢复图状态</text>
+<rect x="386" y="348" width="310" height="88" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="399" y="362" width="4" height="22" rx="2" fill="#604796"/>
+<text x="413" y="380" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Backend 文件</text>
+<text x="413" y="408" fill="#304358" font-size="19" font-weight="400" text-anchor="start">大工具结果和历史归档</text>
+<rect x="761" y="348" width="281" height="88" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="774" y="362" width="4" height="22" rx="2" fill="#604796"/>
+<text x="788" y="380" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">Memory 记忆文件</text>
+<text x="788" y="408" fill="#304358" font-size="19" font-weight="400" text-anchor="start">由 Backend 读取并注入</text>
+<text x="36" y="480" fill="#304358" font-size="18" font-weight="400" text-anchor="start">摘要缩短模型输入，Checkpoint 保存线程状态，记忆文件由 Backend 存取。</text>
+<circle cx="43" cy="504" r="6" fill="#604796"/>
+<text x="56" y="509" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="239" cy="504" r="6" fill="#31588c"/>
+<text x="252" y="509" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+</g></svg>

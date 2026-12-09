@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="627" viewBox="0 0 1080 627" role="img">
+<title>Skill 如何进入模型上下文</title><desc>源码流程 · 默认按需读取方式。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="625" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">源码流程 · 默认按需读取方式</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">Skill 如何进入模型上下文</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M144 178 V540" stroke="#a2b2c3" stroke-dasharray="4 6" fill="none"/>
+<path d="M398 178 V540" stroke="#a2b2c3" stroke-dasharray="4 6" fill="none"/>
+<path d="M682 178 V540" stroke="#a2b2c3" stroke-dasharray="4 6" fill="none"/>
+<path d="M935 178 V540" stroke="#a2b2c3" stroke-dasharray="4 6" fill="none"/>
+<path d="M 144 216 L 393.0 216.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="271" y="207" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">扫描目录、读取入口</text>
+<path d="M 398 264 L 149.0 264.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<text x="271" y="255" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">SKILL.md 内容</text>
+<path d="M 144 318 L 677.0 318.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="413" y="309" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">解析元数据，将目录加入系统消息</text>
+<path d="M 682 367 L 930.0 367.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="808" y="358" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">调用 read_file</text>
+<path d="M 935 415 L 403.0 415.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="666" y="406" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">通过 Backend 读取入口或资源</text>
+<path d="M 935 464 L 687.0 464.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<text x="808" y="455" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">返回正文或资源</text>
+<path d="M 682 512 L 930.0 512.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="808" y="503" fill="#38526a" font-size="17" font-weight="400" text-anchor="middle">需要脚本时调用执行工具</text>
+<rect x="52" y="126" width="184" height="52" rx="10" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".4"/>
+<text x="144" y="159" fill="#1c3048" font-size="20" font-weight="650" text-anchor="middle">SkillsMiddleware</text>
+<rect x="306" y="126" width="184" height="52" rx="10" fill="#eee9fb" stroke="#604796" stroke-opacity=".4"/>
+<text x="398" y="159" fill="#1c3048" font-size="20" font-weight="650" text-anchor="middle">Backend</text>
+<rect x="590" y="126" width="184" height="52" rx="10" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".4"/>
+<text x="682" y="159" fill="#1c3048" font-size="20" font-weight="650" text-anchor="middle">模型</text>
+<rect x="843" y="126" width="184" height="52" rx="10" fill="#def2ef" stroke="#1f6961" stroke-opacity=".4"/>
+<text x="935" y="159" fill="#1c3048" font-size="20" font-weight="650" text-anchor="middle">文件 / 执行工具</text>
+<text x="36" y="570" fill="#304358" font-size="18" font-weight="400" text-anchor="start">中间件自动提供目录，模型按需读取正文；脚本需要另行调用执行工具。</text>
+<circle cx="43" cy="593" r="6" fill="#31588c"/>
+<text x="56" y="598" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+<circle cx="239" cy="593" r="6" fill="#604796"/>
+<text x="252" y="598" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="435" cy="593" r="6" fill="#1f6961"/>
+<text x="448" y="598" fill="#304358" font-size="16" font-weight="400" text-anchor="start">工具与技能</text>
+</g></svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="520" viewBox="0 0 1080 520" role="img">
+<title>文件按路径保存到哪里</title><desc>文件存储 · CompositeBackend 按路径分配。颜色说明见图底。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 5 L0 10 Z" fill="#516c83"/></marker></defs>
+<rect x="1" y="1" width="1078" height="518" rx="16" fill="#f8fafc" stroke="#cbd6e2"/>
+<g font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, STHeiti, sans-serif">
+<text x="36" y="41" fill="#526a83" font-size="16" font-weight="650" text-anchor="start">文件存储 · CompositeBackend 按路径分配</text>
+<text x="36" y="78" fill="#172b43" font-size="31" font-weight="650" text-anchor="start">文件按路径保存到哪里</text>
+<path d="M36 102 H1044" stroke="#d1dbe5"/>
+<path d="M 330 180 L 388.0 180.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 687 161 L 755.0 161.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 687 182 L 720 182 L 720 277 L 755.0 277.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 687 204 L 703 204 L 703 398 L 755.0 398.0" fill="none" stroke="#516c83" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="35" y="137" width="295" height="92" rx="12" fill="#def2ef" stroke="#1f6961" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="48" y="151" width="4" height="22" rx="2" fill="#1f6961"/>
+<text x="62" y="169" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">文件工具</text>
+<text x="62" y="197" fill="#304358" font-size="19" font-weight="400" text-anchor="start">接收读写请求并检查权限</text>
+<rect x="393" y="137" width="294" height="92" rx="12" fill="#e8f0fc" stroke="#31588c" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="406" y="151" width="4" height="22" rx="2" fill="#31588c"/>
+<text x="420" y="169" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">CompositeBackend</text>
+<text x="420" y="197" fill="#304358" font-size="19" font-weight="400" text-anchor="start">根据路径选择存储后端</text>
+<rect x="760" y="126" width="285" height="82" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="773" y="140" width="4" height="22" rx="2" fill="#604796"/>
+<text x="787" y="158" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">/memory/</text>
+<text x="787" y="186" fill="#304358" font-size="19" font-weight="400" text-anchor="start">Store：跨会话复用的资料</text>
+<rect x="760" y="239" width="285" height="82" rx="12" fill="#def2ef" stroke="#1f6961" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="773" y="253" width="4" height="22" rx="2" fill="#1f6961"/>
+<text x="787" y="271" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">/reports/</text>
+<text x="787" y="299" fill="#304358" font-size="19" font-weight="400" text-anchor="start">本地磁盘：最终报告</text>
+<rect x="760" y="354" width="285" height="92" rx="12" fill="#eee9fb" stroke="#604796" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="773" y="368" width="4" height="22" rx="2" fill="#604796"/>
+<text x="787" y="386" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">其余路径</text>
+<text x="787" y="414" fill="#304358" font-size="19" font-weight="400" text-anchor="start">State：当前任务的笔记</text>
+<rect x="35" y="326" width="630" height="105" rx="12" fill="#eaf0f3" stroke="#526775" stroke-opacity=".40" stroke-width="1.2"/>
+<rect x="48" y="340" width="4" height="22" rx="2" fill="#526775"/>
+<text x="62" y="358" fill="#1c3048" font-size="23" font-weight="650" text-anchor="start">路径示例</text>
+<text x="62" y="386" fill="#304358" font-size="19" font-weight="400" text-anchor="start">/memory/preferences.md 交给 StoreBackend。</text>
+<text x="62" y="411" fill="#304358" font-size="19" font-weight="400" text-anchor="start">/notes/mysql.md 交给默认的 StateBackend。</text>
+<circle cx="43" cy="486" r="6" fill="#1f6961"/>
+<text x="56" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">工具与技能</text>
+<circle cx="239" cy="486" r="6" fill="#31588c"/>
+<text x="252" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">模型与 Agent</text>
+<circle cx="435" cy="486" r="6" fill="#604796"/>
+<text x="448" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">状态与存储</text>
+<circle cx="631" cy="486" r="6" fill="#526775"/>
+<text x="644" y="491" fill="#304358" font-size="16" font-weight="400" text-anchor="start">应用与基础设施</text>
+</g></svg>
