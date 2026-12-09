@@ -11,14 +11,11 @@ description: "LangGraph 的状态、调度、持久化、人工中断、工具�
 
 ### 创建图
 
-以下面的文本处理为例创建一张图。
+先看一张最小图。
 
-```text
-【原文本 "  LangGraph  "】→【去掉首尾空白 "LangGraph"】→【转成大写 "LANGGRAPH"】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-state-graph.png" alt="LangGraph 文本处理图，依次执行 trim 和 uppercase">
+  <img src="/img/ai/langgraph/langgraph-state-graph.png" alt="LangGraph 文本处理图，依次执行 trim 和 uppercase">
 </p>
 
 ```python
@@ -57,16 +54,16 @@ graph = builder.compile()
 print(graph.invoke({"text": "  LangGraph  "}))
 ```
 
-想查看拓扑，可以调用 `graph.get_graph().draw_mermaid()`。需要 PNG 时可以把 `graph.get_graph().draw_mermaid_png()` 返回的字节写到文件，默认渲染方式需要访问 Mermaid 渲染服务。图上能看见节点与连线，运行时的等待、重试次数和缓存命中情况要从输出或事件里看。 [LangGraph 图可视化](https://docs.langchain.com/oss/python/langgraph/graph-api-visualize)
+`graph.get_graph().draw_mermaid()` 返回拓扑文本，`draw_mermaid_png()` 返回 PNG 字节。
 
 ### 状态定义
 
 `TypedDict` 声明 State 的字段和类型，编辑器可以据此检查代码。运行时传入的还是普通字典。在 `class ProductState(TypedDict)` 里写 `name: str`、`label: NotRequired[str]`，意思是调用方可以省略 `label`，提供时应是字符串。写成 `label: NotRequired[str | None]` 才同时允许省略和显式传 `None`。节点还没生成字段时，可以用 `state.get("label")` 读取。
 
-下面把数字 `3`、字符串 `"3"` 和缺字段分别送给三种 Schema。`dataclass` 的构造函数检查必填参数是否提供，Pydantic 的 `StrictInt` 进一步检查传入值本身是不是整数。
+示例把数字 `3`、字符串 `"3"` 和缺字段分别送给三种 Schema。`dataclass` 的构造函数检查必填参数，Pydantic 的 `StrictInt` 还会检查输入本身是不是整数。
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-state-schema-types.png" alt="检查三种状态 Schema 的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-state-schema-types.png" alt="检查三种状态 Schema 的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -155,18 +152,17 @@ PydanticState 拒绝 {'quantity': '3'}：Input should be a valid integer
 PydanticState 拒绝 {'summary': '缺少数量'}：Field required
 ```
 
-生产中常见的做法是**在入口用 Pydantic `BaseModel` 接收和校验数据，图内用 `TypedDict` 描述共享状态**。以 FastAPI 为例，把接口参数声明为 `request: OrderRequest`，框架会读取 JSON 请求体并按 `OrderRequest` 校验，通过后才执行接口函数。如果调用方已经拿到一个字典，可以显式调用 `OrderRequest.model_validate(payload)`。拿到原始 JSON 字符串时，用 `OrderRequest.model_validate_json(raw)`。
+常见做法是在入口用 Pydantic `BaseModel` 接收和校验数据，图内用 `TypedDict` 描述共享状态。以 FastAPI 为例，把接口参数声明为 `request: OrderRequest`，框架会读取 JSON 请求体并按 `OrderRequest` 校验，通过后才执行接口函数。如果调用方已经拿到一个字典，可以显式调用 `OrderRequest.model_validate(payload)`。拿到原始 JSON 字符串时，用 `OrderRequest.model_validate_json(raw)`。
 
 例如在 `OrderRequest` 里声明 `quantity: int = Field(strict=True, ge=1)`。这样数量必填，字符串 `"3"` 和整数 `0` 都会被拒绝。校验通过后，用 `request.model_dump()` 得到字典，再把图需要的字段传给 `graph.invoke(...)`。图内调用模型或工具时，也可以用对应的 Pydantic 模型校验结果，再把结果写入 State 或执行后续业务操作。
 
 ### 输入与输出 Schema
 
-以生成问候语为例。调用方只提交 `username`，图内清理昵称并生成问候语，调用方最后只收到 `result`。
+调用方只提交 `username`，图内清理昵称并生成问候语，最后只返回 `result`。
 
-【username】→【prepare_name 清理昵称】→【create_greeting 生成问候语】→【format_result 输出 result】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-input-output-schemas.png" alt="接收用户名并输出问候语的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-input-output-schemas.png" alt="接收用户名并输出问候语的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -238,11 +234,11 @@ if __name__ == "__main__":
 | 节点参数的 `PrivateState` | 声明内部传递的 `greeting`。 |
 | `output_schema=OutputState` | `invoke()` 对外返回的字段，这里只有 `result`。 |
 
-输入输出 Schema 管的是图的接口字段。HTTP 请求体仍可用 Pydantic 做运行时校验。内部字段可能出现在状态流和检查点里，返回给页面前应按实际用途挑选字段。 [LangGraph State Schema](https://docs.langchain.com/oss/python/langgraph/graph-api#schema)
+输入输出 Schema 管图的接口字段。HTTP 请求体仍可用 Pydantic 做运行时校验。内部字段可能出现在状态流和检查点里，返回页面前按用途筛选。
 
 ### 状态合并
 
-节点可以只返回本次修改的字段。LangGraph 逐字段合并这些更新。普通字段由新值覆盖，带 `Annotated[字段类型, 合并函数]` 的字段会把「当前值」和「本次更新值」交给 reducer。下面同时演示覆盖、列表追加和集合去重。
+节点只需返回本次修改的字段。LangGraph 逐字段合并更新：普通字段由新值覆盖，带 `Annotated[字段类型, 合并函数]` 的字段则把当前值和本次更新交给 reducer。下面比较覆盖、列表追加和集合去重。
 
 ```python
 from operator import add, or_
@@ -322,12 +318,11 @@ if __name__ == "__main__":
 
 ### Functional API
 
-把本章开头的文本处理改成普通 Python 控制流。入口先等待 `trim` 的结果，再把它交给 `uppercase`。
+同一个文本处理流程也可以用普通 Python 控制流表达。入口先等待 `trim` 的结果，再把它交给 `uppercase`。
 
-【原始文本】→【trim 去掉空白】→【uppercase 转成大写】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-functional-entrypoint.png" alt="Functional API 的 process_text 入口拓扑">
+  <img src="/img/ai/langgraph/langgraph-functional-entrypoint.png" alt="Functional API 的 process_text 入口拓扑">
 </p>
 
 ```python
@@ -363,19 +358,16 @@ if __name__ == "__main__":
 LANGGRAPH
 ```
 
-`@entrypoint` 声明工作流入口，`@task` 声明任务。调用任务后用 `.result()` 获取结果。任务顺序由 Python 代码决定，所以入口拓扑图只显示 `process_text`。本篇后续的复杂分支和共享状态示例继续使用 `StateGraph` 的显式节点与边。 [Functional API](https://docs.langchain.com/oss/python/langgraph/functional-api)
+`@entrypoint` 声明工作流入口，`@task` 声明任务。调用任务后用 `.result()` 获取结果。任务顺序由 Python 代码决定，所以入口拓扑图只显示 `process_text`。本篇后续的复杂分支和共享状态示例继续使用 `StateGraph` 的显式节点与边。
 
 ## 二、控制流
 
 ### 边与超步
 
-以并行计算为例，把同一个数字交给两个节点，收齐结果后再求和。
+把同一个数字交给两个节点，收齐结果后再求和。
 
-```text
-【输入 5】→【同时计算 5 × 2 和 5 × 3】→【汇总 10 + 15 = 25】
-```
 
-一轮图调度叫一个**超步**。两个计算节点处在同一超步，都读取本轮开始时的状态。它们分别返回 `[10]` 和 `[15]`，列表 reducer 在本轮结束时收集两份结果。汇总节点在下一超步才会读到 `[10, 15]`。 [LangGraph 超步](https://docs.langchain.com/oss/python/langgraph/graph-api#super-steps)
+一轮图调度叫一个**超步**。两个计算节点处在同一超步，都读取本轮开始时的状态。它们分别返回 `[10]` 和 `[15]`，列表 reducer 在本轮结束时收集两份结果。汇总节点在下一超步才会读到 `[10, 15]`。
 
 | 写法 | 什么时候执行 |
 | --- | --- |
@@ -386,14 +378,11 @@ LANGGRAPH
 
 ### 静态扇入
 
-以两条长短不同的分支为例，短分支直接返回结果，长分支多做一步准备，最后都连到 `summarize`。上游节点在建图时已经确定，所以叫**静态扇入**。
+两条长短不同的分支都连到 `summarize`，上游节点在建图时已经确定，因此称为**静态扇入**。
 
-```text
-【启动两条分支】→【短分支直接产出，长分支先准备】→【汇总】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-static-fan-in.png" alt="短分支与长分支汇入同一个汇总节点">
+  <img src="/img/ai/langgraph/langgraph-static-fan-in.png" alt="短分支与长分支汇入同一个汇总节点">
 </p>
 
 ```python
@@ -477,16 +466,15 @@ if __name__ == "__main__":
 | `add_edge(["short_branch", "long_branch"], "summarize")` | 两边都完成后再汇总。 | 第 3 超步读到 `['long', 'short']`。 |
 | 两个分支各写一条 `add_edge(..., "summarize")` | 本例两个分支在不同超步完成，各触发一次汇总。 | 第 2 超步读到 `['short']`，第 3 超步读到 `['long', 'short']`。 |
 
-State 里的 `results` 按提交先后累积为 `['short', 'long']`。汇总时用了 `sorted()`，因此打印快照的顺序是 `['long', 'short']`。两种连边方式画出来的拓扑相同，汇总次数和时机可以从超步日志里看出来。 [LangGraph add_edge](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_edge)
+State 里的 `results` 按提交先后累积为 `['short', 'long']`，汇总函数用 `sorted()` 打印为 `['long', 'short']`。两种连边方式的拓扑相同，区别在汇总触发次数和时机。
 
 ### 延迟收尾
 
-以汇总任务审计为例。短分支完成后触发审计，长分支还需要再执行一步。先按普通节点执行审计，再开启 `defer=True`，对照两次能读到的结果。
+短分支完成后触发审计，长分支还需要再执行一步。分别用普通节点和 `defer=True` 运行审计，可以看到它们读取到的状态不同。
 
-【短任务触发 audit】→【长任务继续完成】→【延迟的 audit 读取全部已提交结果】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-deferred-audit.png" alt="短任务触发审计与长任务并行的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-deferred-audit.png" alt="短任务触发审计与长任务并行的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -547,18 +535,15 @@ defer=False → 审计读到 ['quick']
 defer=True → 审计读到 ['long', 'quick']
 ```
 
-普通 `audit` 与 `finish_long_task` 在同一超步，因此当时的 State 只有 `quick`。延迟审计也是由 `quick_task` 的边触发，启用 `defer=True` 后等其他待执行工作结束再运行，这时可以看到 `long` 和 `quick`。如果要明确等指定的两个上游完成，仍可用 `add_edge([上游 A, 上游 B], 汇总节点)` 表达这个依赖。 [LangGraph 节点参考](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_node)
+普通 `audit` 与 `finish_long_task` 在同一超步，读取到的 State 只有 `quick`。`defer=True` 会把已触发的审计推迟到其他待执行工作结束，因此能读到 `long` 和 `quick`。要等待指定上游，使用 `add_edge([上游 A, 上游 B], 汇总节点)`。
 
 ### 动态分发
 
-以多段文本统计词频为例，输入有三段就派三份任务，有一段就派一份。
+输入有几段文本，就动态派出几份词频任务。
 
-```text
-【输入多段文本】→【每段生成一个 Send】→【各自统计词频】→【合并总词频】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-send-map-reduce.png" alt="动态分发词频任务后汇总，空输入可直接走汇总">
+  <img src="/img/ai/langgraph/langgraph-send-map-reduce.png" alt="动态分发词频任务后汇总，空输入可直接走汇总">
 </p>
 
 ```python
@@ -632,19 +617,15 @@ Map 'pear pear' → {'pear': 2}
 0 段文本 → {}
 ```
 
-图里只注册了一个 `count_words` 节点。一份 `Send("count_words", {"paragraph": text})` 对应这个节点的一次执行，`paragraph` 是**这次调用的局部输入**。工作节点通过返回 `{"partial_counts": [counts]}` 把结果提交给主图，`add` reducer 收集所有局部词频。输入是空列表时，入口直接调度 `merge_counts`，返回空字典。 [Send 文档](https://reference.langchain.com/python/langgraph/types/Send)
+图里只注册了一个 `count_words` 节点。一份 `Send("count_words", {"paragraph": text})` 对应这个节点的一次执行，`paragraph` 是**这次调用的局部输入**。工作节点通过返回 `{"partial_counts": [counts]}` 把结果提交给主图，`add` reducer 收集所有局部词频。输入是空列表时，入口直接调度 `merge_counts`，返回空字典。
 
 ### Command 路由
 
-以库存检查为例，库存是 3 件。订单买 2 件可以发货，买 5 件则要记录缺 2 件，再进入补货分支。
+库存为 3 件时，订单买 2 件可以发货，买 5 件则记录缺货数量并进入补货分支。
 
-```text
-【收到订单】→【计算缺货数量】→【库存充足，立即发货】
-                           └→【库存不足，等待补货】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-command-routing.png" alt="检查库存后走发货或等待补货分支">
+  <img src="/img/ai/langgraph/langgraph-command-routing.png" alt="检查库存后走发货或等待补货分支">
 </p>
 
 ```python
@@ -709,18 +690,15 @@ if __name__ == "__main__":
 | `Send("count_words", {"paragraph": text})` | 调度一次词频任务，并传入这次调用自己的 `paragraph`。 |
 | `Command(update=..., goto=[Send(...), Send(...)])` | 写入共享状态的同时派发多份有独立输入的任务。 |
 
-`Command.goto` 负责本例中 `check_stock` 的路由。给同一节点添加普通出边时，那些边也会执行。 [Command 文档](https://reference.langchain.com/python/langgraph/types/Command)
+`Command.goto` 负责本例中 `check_stock` 的路由。给同一节点添加普通出边时，那些边也会执行。
 
 ### 超步限制
 
-以循环计数为例，每轮让同一个节点加 1，并在条件边判断是否继续。一次运行最多推进 5 个超步。
+每轮让同一个节点加 1，再由条件边判断是否继续。一次运行最多推进 5 个超步。
 
-```text
-【从 0 开始】→【本轮加 1】→【判断继续计数或结束】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-recursion-limit.png" alt="计数节点可循环执行或结束">
+  <img src="/img/ai/langgraph/langgraph-recursion-limit.png" alt="计数节点可循环执行或结束">
 </p>
 
 ```python
@@ -786,20 +764,17 @@ if __name__ == "__main__":
   捕获 GraphRecursionError
 ```
 
-这里每轮只有一个 `count_iteration`，所以 5 个超步最多执行 5 次计数。有多个节点并行时，它们可以共享同一个超步。主动退出模式在第 3 超步发现 `remaining_steps=2`，于是走 `END`。另一种模式在第 5 超步后还要求继续，触发 `GraphRecursionError`。如果最后一轮已经走到 `END`，图可以在预算用完时正常返回。 [LangGraph 超步限制](https://docs.langchain.com/oss/python/langgraph/graph-api#recursion-limit)
+本例每轮只有一个 `count_iteration`，5 个超步最多计数 5 次。主动退出模式在第 3 超步发现 `remaining_steps=2` 后走 `END`，另一种模式在第 5 超步后仍要求继续，于是触发 `GraphRecursionError`。
 
 ## 三、节点策略
 
 ### 节点重试
 
-以读取远端数据为例，连接暂时失效时，按策略等待并再试几次。业务参数填错时，直接报错。
+连接暂时失效时按策略重试，业务参数错误则直接失败。
 
-```text
-【读取数据】→【连接失败】→【按策略重试】→【成功返回或次数耗尽】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-fetch-data.png" alt="读取数据节点的流程图">
+  <img src="/img/ai/langgraph/langgraph-fetch-data.png" alt="读取数据节点的流程图">
 </p>
 
 ```python
@@ -885,18 +860,15 @@ if __name__ == "__main__":
 | `initial_interval`、`backoff_factor`、`max_interval` | `0.01` 秒、`2.0`、`0.02` 秒 | 两次重试分别等待 0.01 秒、0.02 秒。 |
 | `jitter` | `False` | 关闭随机抖动，方便观察固定间隔。 |
 
-`runtime.execution_info.node_attempt` 从 1 开始。模拟失败两次时，第 3 次成功。模拟失败四次时，策略在第 3 次后用完预算。重试的单位是**整个节点**，节点里的写库、发消息也可能再次执行。涉及这些动作时，可以采用幂等写入，后面会用库存预留解释。 [LangGraph 节点重试](https://docs.langchain.com/oss/python/langgraph/fault-tolerance#retries)
+`runtime.execution_info.node_attempt` 从 1 开始。重试单位是**整个节点**，节点里的写库和发消息也可能再次执行，因此外部副作用需要幂等键。
 
 ### 节点超时
 
-以异步读取数据为例，正常请求会立即返回。为了观察超时，让另一次请求一直等待一个不会到来的事件。这个例子与上一节有相同的节点拓扑，超时发生的原因要看代码和日志。
+正常请求立即返回，阻塞请求则一直等待一个不会到来的事件，用来观察两种超时策略。
 
-```text
-【发起异步读取】→【正常返回，或一直等待】→【达到时限时取消尝试】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-fetch-data.png" alt="执行异步读取节点的流程图">
+  <img src="/img/ai/langgraph/langgraph-fetch-data.png" alt="执行异步读取节点的流程图">
 </p>
 
 ```python
@@ -961,19 +933,15 @@ if __name__ == "__main__":
 | `run_timeout` | 从本次尝试开始累加总耗时。节点有进展也按总时长判断。 | `kind=run` |
 | `idle_timeout` | 计算连续多久没有进展。收到进展信号会重新计时。 | `kind=idle` |
 
-两种策略都设置 0.1 秒，阻塞路径没有进展，所以都能观察到超时。在异步图里，`NodeTimeoutError` 还会按节点的重试和错误处理配置交给后续机制处理。 [LangGraph 节点超时](https://docs.langchain.com/oss/python/langgraph/fault-tolerance#timeouts)
+两种策略都设置 0.1 秒，阻塞路径没有进展，因此分别得到 `kind=run` 和 `kind=idle` 的 `NodeTimeoutError`。
 
 ### 失败兜底
 
-以读取配置为例，远端正常时取值 50。连接异常尝试两次仍失败时，错误处理函数记录失败原因，再把流程交给本地配置节点，得到默认值 20。
+远端配置正常时返回 50。连接异常重试两次仍失败后，错误处理函数记录原因并切换到本地默认值 20。
 
-```text
-【读取远端配置】→【读取成功】→【发布远端值 50】
-              └→【重试耗尽】→【读取本地值 20】→【发布】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-error-handler.png" alt="读取成功后发布配置，重试耗尽后读取默认配置再发布">
+  <img src="/img/ai/langgraph/langgraph-error-handler.png" alt="读取成功后发布配置，重试耗尽后读取默认配置再发布">
 </p>
 
 ```python
@@ -1056,7 +1024,7 @@ if __name__ == "__main__":
   来源 本地默认值，配置值 20
 ```
 
-`error_handler` 接收 `NodeError`，可以查看失败节点名和异常。这个处理函数返回 `Command(goto="use_defaults")`，把异常转成一条明确的业务路径。图里 `destinations` 的文字用于显示成功和兜底去向，右上角的 `__error_handler__fetch_config` 是 LangGraph 自动生成的处理节点。 [LangGraph 错误处理](https://docs.langchain.com/oss/python/langgraph/fault-tolerance#error-handling)
+`error_handler` 接收 `NodeError`，可读取失败节点和原始异常。它返回 `Command(goto="use_defaults")`，把异常转成业务路径。`destinations` 只影响拓扑图展示，`__error_handler__fetch_config` 是 LangGraph 自动生成的处理节点。
 
 模型 fallback 也可以按需要放在两层。
 
@@ -1065,18 +1033,13 @@ if __name__ == "__main__":
 | 图的节点层 | 主模型节点使用 `RetryPolicy`，重试耗尽后由 `error_handler` 返回 `Command(goto="backup_model")`。 |
 | 一次模型调用内 | 使用 LangChain 的 `primary.with_fallbacks([backup])`，主模型调用遇到可处理的异常后切到备用模型。 |
 
-[LangChain with_fallbacks](https://reference.langchain.com/python/langchain-core/runnables/base/Runnable/with_fallbacks)
-
 ### 节点缓存
 
-以统计词数为例，输入有文本和请求 ID。词数只由文本决定，所以同一份文本即使换了请求 ID，也能复用结果。
+词数只由文本决定，因此同一份文本即使换了请求 ID，也能复用结果。
 
-```text
-【收到文本】→【根据 text 生成缓存键】→【命中时复用词数，未命中时执行统计】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-node-cache.png" alt="执行词数统计节点的流程图">
+  <img src="/img/ai/langgraph/langgraph-node-cache.png" alt="执行词数统计节点的流程图">
 </p>
 
 ```python
@@ -1155,19 +1118,15 @@ if __name__ == "__main__":
 | `req-3`，文本换成 `learn langgraph control` | 生成另一个缓存键，执行节点并保存词数 3。 |
 | `req-4`，换回原文并等到 TTL 过期 | 原缓存已过期，重新执行节点，得到词数 2。 |
 
-`CachePolicy` 配置缓存键和有效期，`compile(cache=InMemoryCache())` 提供实际保存结果的后端。每次按键查找仍有效的历史结果。输入从 A 换到 B 后马上换回 A，只要 A 的缓存还有效，就可以复用。缓存命中时，框架用之前保存的节点更新继续驱动下游。 [LangGraph 节点缓存](https://docs.langchain.com/oss/python/langgraph/graph-api#node-caching)
+`CachePolicy` 配置缓存键和有效期，`compile(cache=InMemoryCache())` 提供结果后端。只要缓存未过期，换回原输入仍会复用节点更新并继续驱动下游。
 
 ### 默认策略
 
-以两个读取节点为例，它们使用同一个「首次失败，第二次成功」的函数。给图设置默认策略后，一个节点沿用它，另一个节点指定只尝试一次。
+两个读取节点共用一个「首次失败，第二次成功」的函数。给图设置默认策略后，一个节点沿用它，另一个节点指定只尝试一次。
 
-```text
-【输入模式】→【inherited：使用图的默认策略】→【第 2 次成功】
-           └→【single_attempt：使用节点配置】→【第 1 次失败】
-```
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-node-defaults.png" alt="两条路径分别采用默认重试策略和单次尝试策略">
+  <img src="/img/ai/langgraph/langgraph-node-defaults.png" alt="两条路径分别采用默认重试策略和单次尝试策略">
 </p>
 
 ```python
@@ -1242,7 +1201,7 @@ single_attempt
 | `inherited` | `set_node_defaults(retry_policy=...)`，最多尝试两次。 | 第一次失败后再试，第二次成功。 |
 | `single_attempt` | `add_node(..., retry_policy=...)`，最多尝试一次。 | 首次失败后抛出异常。 |
 
-`set_node_defaults()` 适合为一组普通业务节点统一配置重试、超时或错误处理。单个节点如果显式设置同一项策略，会优先使用它自己的配置。 [LangGraph 图的默认策略](https://docs.langchain.com/oss/python/langgraph/fault-tolerance#graph-defaults)
+`set_node_defaults()` 为一组普通节点设置默认策略。节点显式设置同一项策略时，以节点配置为准。
 
 ### 异常处理选型
 
@@ -1253,24 +1212,22 @@ single_attempt
 | 请求参数校验失败 | 返回具体字段错误，等调用方更正数据。 |
 | 主服务连续失败 | 尝试耗尽后，用 `error_handler` 走明确的降级路径，例如候补模型、默认值或转人工。 |
 
-[LangGraph 容错](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) · [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585#section-4)
-
 ## 四、持久化与记忆
 
 ### 短期记忆与长期记忆
 
-以客服助手为例。用户回到同一工单时，助手要记得已经聊过什么、处理到了哪一步。用户新开工单时，助手还可以沿用他之前设置的通知偏好。前者是短期记忆，后者是长期记忆。这里的「短期」和「长期」主要看数据能否跨线程复用。短期记忆使用数据库保存，也可以在进程重启后恢复。
+用户回到同一工单时，需要恢复对话和流程进度；新开工单时，仍可能要读取之前保存的通知偏好。前者是短期记忆，后者是长期记忆。短期记忆也可以通过数据库在进程重启后恢复。
 
 | 记忆 | 作用范围 | 客服示例 | LangGraph 中怎么存 |
 | --- | --- | --- | --- |
 | 短期记忆 | 同一个 `thread_id` 内的多轮对话和流程执行 | 工单已经查过订单，当前正等用户确认 | 写进图的 State，例如 `messages` 和当前工单字段。Checkpointer 按线程保存快照，需要时用 `checkpoint_id` 定位历史版本。 |
 | 长期记忆 | 按用户、组织等范围跨线程复用 | 用户希望用站内信接收通知，新工单也沿用这个偏好 | 将应用选出的数据写进 Store，用 `namespace` 和 `key` 定位，例如 `("users", user_id, "preferences")` 下的 `"notification_channel"`。 |
 
-Checkpointer 还能保存待执行节点和中断位置，用于续跑。Store 中的跨线程数据由应用选择何时写入、何时读取并用于当前请求。产品页面要按时间分页展示完整聊天记录时，可以用独立的业务消息表。 [LangGraph 持久化](https://docs.langchain.com/oss/python/langgraph/persistence)
+Checkpointer 还能保存待执行节点和中断位置，用于续跑。Store 中的跨线程数据由应用选择何时写入、何时读取并用于当前请求。产品页面要按时间分页展示完整聊天记录时，可以用独立的业务消息表。
 
 #### 长期记忆分类
 
-按记忆内容来分，可以用「知道什么」「发生过什么」「应该怎么做」来区分三类。
+长期记忆按内容分为三类。
 
 | 类型 | 记什么 | 客服示例 | 怎么用 |
 | --- | --- | --- | --- |
@@ -1278,20 +1235,19 @@ Checkpointer 还能保存待执行节点和中断位置，用于续跑。Store �
 | 情景记忆（Episodic） | 有具体背景、过程或结果的历史经历 | 上次配送延迟时，客服查了物流并安排补发，工单已解决 | 记录时间、场景和处理结果。遇到类似问题时检索相关案例，也可以把合适的案例作为提示词示例。 |
 | 程序性记忆（Procedural） | 可重复使用的指令和做事步骤 | 处理退款时先核对订单与资格，再进入审批 | 以系统提示词、操作说明或版本化配置表达处理步骤。需要强制执行的审批条件由图中的节点和路由约束。 |
 
-「语义记忆」描述记住的内容，「语义检索」描述查找内容的方法。用户通知偏好可以用 `store.get()` 按键读取。想按描述找相似历史案例时，也可以对情景记忆使用语义检索，前提是 Store 后端支持并启用了向量索引。 [LangChain 记忆类型](https://docs.langchain.com/oss/python/concepts/memory#long-term-memory) · [Store 语义检索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)
+「语义记忆」描述记住的内容，「语义检索」描述查找内容的方法。用户通知偏好可以用 `store.get()` 按键读取。想按描述找相似历史案例时，也可以对情景记忆使用语义检索，前提是 Store 后端支持并启用了向量索引。
 
-写入时机也跟业务有关。用户明确修改通知偏好时，可以在当前请求中写入，下一次就能读到。工单摘要可以在处理结束后由后台任务提炼，这样写入工作可以与当前回复分开，但其他线程要等任务完成才能读到新摘要。 [记忆写入时机](https://docs.langchain.com/oss/python/concepts/memory#writing-memories)
+写入时机也跟业务有关。用户明确修改通知偏好时，可以在当前请求中写入，下一次就能读到。工单摘要可以在处理结束后由后台任务提炼，这样写入工作可以与当前回复分开，但其他线程要等任务完成才能读到新摘要。
 
-State 保存节点之间传递的业务数据。`RunnableConfig` 提供 `thread_id` 等执行配置。`context=...` 提供本次调用所需的用户、租户或服务对象，节点通过 `Runtime[Context]` 读取。如果恢复后的节点仍需要这些上下文，调用时再传入。需要随检查点保存的业务字段可以写进 State。 [Checkpointer](https://docs.langchain.com/oss/python/langgraph/checkpointers) · [Store](https://docs.langchain.com/oss/python/langgraph/stores) · [Runtime Context](https://docs.langchain.com/oss/python/langgraph/graph-api#runtime-context)
+State 保存节点之间传递的业务数据。`RunnableConfig` 提供 `thread_id` 等执行配置。`context=...` 提供本次调用所需的用户、租户或服务对象，节点通过 `Runtime[Context]` 读取。如果恢复后的节点仍需要这些上下文，调用时再传入。需要随检查点保存的业务字段可以写进 State。
 
 ### 线程记忆
 
 以记住用户姓名为例。第一次在 `chat-A` 说「我叫小黄」，第二次只发「我是谁？」。再用 `chat-B` 问一次，观察历史按什么范围加载。
 
-【用户消息】→【reply 读取当前线程的历史并生成回复】→【合并新回复】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-thread-memory.png" alt="读取线程历史并生成回复的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-thread-memory.png" alt="读取线程历史并生成回复的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -1342,16 +1298,15 @@ if __name__ == "__main__":
 线程 chat-B / 我是谁？ → 这个线程里还没有记下姓名。（共 2 条消息）
 ```
 
-两次传入相同的 `thread_id` 时，图会读取旧 State，并用 `MessagesState` 自带的 `add_messages` 合并新消息。第二轮只需传一条新消息，结果里已经有两轮共四条消息。换用 `chat-B` 后，图从新线程开始。`InMemorySaver` 的记录保存在当前进程，进程重启后要接上旧线程，需要使用持久化后端。 [LangGraph 记忆管理](https://docs.langchain.com/oss/python/langgraph/add-memory)
+相同的 `thread_id` 会加载旧 State，`MessagesState` 用 `add_messages` 合并新消息。换用 `chat-B` 后从空线程开始。`InMemorySaver` 只保存在当前进程，跨重启恢复需要持久化后端。
 
 ### 检查点快照
 
 以生成商品标签为例。先清理商品名，再生成标签。图结束后分别读取最新快照和清理完成时的快照，看 `values` 和 `next` 有什么变化。
 
-【原始商品名】→【normalize 清理名称】→【format_label 生成标签】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-checkpoint-history.png" alt="清理商品名再生成标签的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-checkpoint-history.png" alt="清理商品名再生成标签的 LangGraph 拓扑">
 </p>
 
 `graph.get_state(config)` 返回一份 `StateSnapshot`。只传线程 ID 可以读取最新快照，带上检查点 ID 可以读取指定的历史快照。`get_state_history(config)` 按从新到旧的顺序返回历史。
@@ -1418,16 +1373,15 @@ if __name__ == "__main__":
 标签生成前 {'name': 'APPLE'} 待执行 ('format_label',)
 ```
 
-历史快照已经保存 `normalize` 写入的 `name='APPLE'`，所以它的 `next` 是 `('format_label',)`。最新快照已经保存标签，`next` 为空。并行时，完整快照在超步结束时保存。同一超步有节点失败时，已记录的成功节点输出可以在恢复时复用。 [LangGraph 检查点](https://docs.langchain.com/oss/python/langgraph/checkpointers)
+历史快照保存了 `normalize` 写入的 `name='APPLE'`，所以 `next` 是 `('format_label',)`。最新快照的 `next` 为空。并行超步结束时保存完整快照，同一超步已成功节点的输出可在恢复时复用。
 
 ### 写入时机
 
 以数字处理为例。三个线程分别用 `sync`、`async` 和 `exit` 运行同一张图，对比正常结束后保存了哪些快照。
 
-【输入 3】→【increment 加一得 4】→【double 翻倍得 8】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-durability.png" alt="先加一再翻倍的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-durability.png" alt="先加一再翻倍的 LangGraph 拓扑">
 </p>
 
 | `durability` | 何时保存 | 对执行的影响 |
@@ -1485,16 +1439,15 @@ async → 结果 8，4 条检查点，快照值 [None, 3, 4, 8]
 exit → 结果 8，1 条检查点，快照值 [8]
 ```
 
-三种模式都算出 `8`。`sync` 和 `async` 结束后都能找到中间的 `4`，区别在运行时是否等待写入。`exit` 的这次正常调用只新增了结束快照，线程之前已保存的历史仍可读。输出里的 `None` 对应输入尚未写入 `number` 的初始快照。这里用内存后端观察写入行为，跨进程恢复还需要持久化后端。 [持久化模式](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes)
+三种模式都算出 `8`。`sync` 和 `async` 都保存中间的 `4`，区别在运行时是否等待写入。`exit` 只新增结束快照，输出中的 `None` 是输入尚未写入 `number` 的初始快照。跨进程恢复需要持久化后端。
 
 ### 失败续跑
 
 以商品库存和报价并行查询为例。库存查询成功并保存，报价服务暂时不可用。恢复服务后沿用原线程继续，验证图会补跑哪一个节点。
 
-【商品 SKU】→【查询库存 / 查询报价】→【报价失败】→【同线程续跑报价】→【汇总】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-resume-parallel-failure.png" alt="库存和报价并行查询后汇总的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-resume-parallel-failure.png" alt="库存和报价并行查询后汇总的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -1605,7 +1558,7 @@ if __name__ == "__main__":
 恢复完成 库存 8 件，单价 19 元
 ```
 
-库存日志只打印一次，报价日志打印两次。同一超步中，已保存的成功写入可以在续跑时复用。示例用 `Event` 等库存写入真正保存，使测试不受并行完成先后影响。恢复时重新传入了本次运行的 `context`，把报价服务恢复为可用。
+库存日志只打印一次，报价日志打印两次。已保存的库存写入在续跑时复用，恢复调用重新传入 `context` 让报价服务可用。
 
 | 要做什么 | 调用方式 |
 | --- | --- |
@@ -1614,16 +1567,13 @@ if __name__ == "__main__":
 | 提交人工中断的答案 | `graph.invoke(Command(resume=answer), config=config)` |
 | 从指定的历史快照重放 | `graph.invoke(None, config=snapshot.config)` |
 
-[线程续跑与检查点](https://docs.langchain.com/oss/python/langgraph/checkpointers#choose-how-to-continue-a-thread)
-
 ### 重放与分叉
 
 以处理订单为例。第一次收到 `standard:BOX`，按标准订单处理。回到解析前的快照，可以用原输入重跑，也可以另存一份状态走优先处理。
 
-【订单请求】→【parse_request 解析 SKU 和优先级】→【standard 标准处理 / priority 优先处理】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-checkpoint-fork.png" alt="解析订单后进入标准处理或优先处理的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-checkpoint-fork.png" alt="解析订单后进入标准处理或优先处理的 LangGraph 拓扑">
 </p>
 
 | 操作 | 写法 | 从哪里接着跑 |
@@ -1718,26 +1668,25 @@ if __name__ == "__main__":
 再次查看原分支 BOX 标准处理
 ```
 
-`as_node` 表示本次修改算作哪个节点的输出。设为 `START` 时，更新后的请求还要经过 `parse_request`。设为 `"parse_request"` 时，`sku` 和 `priority` 被当作解析结果，条件边直接选择 `priority`。两条分叉都使用同一个历史快照，仍能用原分支的完整配置读回原结果。重放和分叉都会执行后续节点，节点里的模型调用和外部 API 也可能再次发生。 [LangGraph 时间旅行](https://docs.langchain.com/oss/python/langgraph/use-time-travel)
+`as_node` 指定这次修改算作哪个节点的输出。设为 `START` 时仍会执行 `parse_request`，设为 `"parse_request"` 时直接按 `sku` 和 `priority` 走条件边。分叉写入新检查点，原分支仍可用原配置读取。重放和分叉都会再次执行后续模型调用或外部 API。
 
 ### MySQL 持久化
 
-以保存用户的运动偏好为例。用线程 A 写入「羽毛球」，关闭 MySQL 连接再打开。用线程 A 读回检查点，再开线程 B 给同一个用户读偏好。
+示例把用户的运动偏好写入 MySQL。线程 A 写入「羽毛球」后关闭连接，再重连读取检查点，并用线程 B 读取同一用户的偏好。
 
-【输入运动偏好或查询】→【handle_preference 按用户读写 Store】→【返回回复并按线程保存检查点】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-mysql-memory.png" alt="保存并读取用户运动偏好的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-mysql-memory.png" alt="保存并读取用户运动偏好的 LangGraph 拓扑">
 </p>
 
-已有项目按 `environment.yml` 同步。单独运行这个示例时，可以安装以下 MySQL 依赖。
+单独运行示例时安装 MySQL 依赖。
 
 ```bash
 conda install -n langgraph -c conda-forge pip pymysql=1.2.4 aiomysql=0.3.2 python-dotenv=1.2.4
 conda run -n langgraph python -m pip install "langgraph-checkpoint-mysql==3.0.0" "asyncmy==0.2.18"
 ```
 
-先创建学习数据库，并给连接账户建表权限。在脚本同目录新建 `.env`，填写自己的连接信息，并用 `.gitignore` 排除 `.env`。
+先创建数据库并给连接账户建表权限。在脚本同目录新建 `.env`，填写连接信息，并用 `.gitignore` 排除该文件。
 
 ```dotenv
 MEMORY_MYSQL_DSN=mysql://demo_user:your-password@127.0.0.1:3306/langgraph_demo
@@ -1835,16 +1784,15 @@ if __name__ == "__main__":
 | `store.get(("users", user_id, "preferences"), "sport")` | 按用户命名空间和固定键读取运动偏好。 |
 | `store.search(namespace_prefix, filter={"name": "羽毛球"})` | 按命名空间前缀和 JSON 字段筛选，可以用 `limit` 和 `offset` 分页。 |
 
-线程 B 能读到偏好，是因为它和线程 A 使用相同的 `user_id`，所以 Store 命名空间相同。两条线程各有自己的检查点。示例使用的 `langgraph-checkpoint-mysql==3.0.0` 支持按键读取和字段筛选，会忽略 `search(query=...)` 的自然语言文本。希望通过「喜欢什么球类」找到「喜欢打羽毛球」时，可以把 Store 接到支持向量索引的后端，例如 `PostgresStore` 加 pgvector。Checkpointer 可以继续使用 MySQL。 [MySQL 集成](https://pypi.org/project/langgraph-checkpoint-mysql/3.0.0/) · [Store 的语义检索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)
+线程 B 使用相同的 `user_id`，所以 Store 命名空间相同，但线程检查点仍然独立。`langgraph-checkpoint-mysql==3.0.0` 支持按键读取和字段筛选，不处理 `search(query=...)` 的自然语言文本。需要按语义查找时，可使用支持向量索引的 Store，例如 `PostgresStore` 加 pgvector，Checkpointer 仍可用 MySQL。
 
 ### 语义检索
 
-以推荐午餐为例。小黄的记忆写的是「午餐偏好无肉餐」，输入「素食推荐」时也应查到。再用小蓝发同样的请求，确认搜索范围仍是当前用户。
+小黄的记忆是「午餐偏好无肉餐」，查询「素食推荐」应能命中。小蓝提交同样的查询，用来验证命名空间隔离。
 
-【用户与查询】→【find_memories 限定命名空间和记录类型】→【向量排序并返回相关偏好】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-semantic-memory.png" alt="按用户检索相关记忆的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-semantic-memory.png" alt="按用户检索相关记忆的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -1910,18 +1858,17 @@ if __name__ == "__main__":
 小黄 / 停车地点 → []
 ```
 
-小黄查「素食」命中了「无肉餐」，因为示例的本地 embedding 把这两个词映射到同一维度。小蓝查同一句话为空，因为搜索走的是小蓝的命名空间。`filter` 只保留偏好，所以带「素食」的餐厅备注也没有返回。接入实际 embedding 模型时，索引维度要与模型输出维度一致，写入和查询使用兼容的向量表示。 [Store 的语义检索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)
+小黄命中「无肉餐」，因为本地 embedding 把「无肉」和「素食」映射到同一维度。小蓝没有命中，因为搜索只查它自己的命名空间。`filter` 排除了 `note` 记录。接入实际 embedding 模型时，索引维度必须与模型输出一致，写入和查询使用兼容的向量表示。
 
 ## 五、人工中断与恢复
 
 ### 单个中断
 
-以发布审批为例。先生成草稿，审批节点把草稿和问题返回给调用方。审批人点击批准或拒绝后，调用方用原来的线程 ID 继续执行。
+先生成草稿，审批节点把草稿和问题返回给调用方。审批人作出决定后，调用方用原线程 ID 继续执行。
 
-【文章标题】→【prepare_draft 生成草稿】→【review_draft 等待审批并记录结果】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-interrupt-resume.png" alt="生成草稿后进入人工审批的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-interrupt-resume.png" alt="生成草稿后进入人工审批的 LangGraph 拓扑">
 </p>
 
 图在 `review_draft` 内执行到 `interrupt(payload)` 时暂停。`payload` 是发给调用方的问题，可以包含草稿等可 JSON 序列化的数据。调用方下一次用原 `thread_id` 传入 `Command(resume=决定)`，这个决定就会成为节点里 `interrupt()` 的返回值。
@@ -1997,16 +1944,15 @@ if __name__ == "__main__":
 | `snapshot.next` 是 `('review_draft',)` | 草稿已保存，`status` 还没写入。`next` 表示从该快照继续时待执行的节点。 |
 | 「进入审批节点」打印两次 | 第一次进入节点时暂停，恢复时从 `review_draft` 的开头再执行一次。上游的草稿已经保存在检查点里。 |
 
-暂停后第一次 `invoke()` 已经返回，应用可以先把问题展示在网页上，审批结果到达后再发起第二次调用。审批可能跨进程时，用持久化的 Checkpointer 保存待恢复状态。审批后的写库或通知可以放到单独的节点，并用业务幂等键去重。 [LangGraph 中断与恢复](https://docs.langchain.com/oss/python/langgraph/interrupts#resuming-interrupts)
+第一次 `invoke()` 返回后，应用展示问题并等待结果。跨进程审批使用持久化 Checkpointer，审批后的写库或通知放在独立节点，并用业务幂等键去重。
 
 ### 审批表单
 
-以审核人修改文稿为例。表单要求填写非空正文，先提交空字符串观察校验错误，再用同一个线程提交正确的正文。
+表单要求填写非空正文。先提交空字符串触发校验错误，再用同一线程提交有效正文。
 
-【原稿】→【edit_draft 暂停等表单】→【校验修改稿】→【preview_draft 生成预览】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-review-form.png" alt="起草、人工编辑和生成预览的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-review-form.png" alt="起草、人工编辑和生成预览的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -2084,19 +2030,18 @@ if __name__ == "__main__":
 最终预览：明天下午三点分享 LangGraph 中断机制。
 ```
 
-`response_schema=EditResponse` 随中断提供 JSON Schema，表单可以据此展示 `text` 字段。恢复时，空正文触发 `ValidationError`。修正后仍传原 `thread_id`，校验通过的 `EditResponse` 会作为 `interrupt()` 的返回值。这个参数从 LangGraph 1.2.12 起可用。 [中断回复 Schema](https://docs.langchain.com/oss/python/langgraph/interrupts#define-an-interrupt-response-schema)
+`response_schema=EditResponse` 随中断提供 JSON Schema，表单可以据此展示 `text` 字段。恢复时，空正文触发 `ValidationError`。修正后仍传原 `thread_id`，校验通过的 `EditResponse` 会作为 `interrupt()` 的返回值。这个参数从 LangGraph 1.2.12 起可用。
 
 ### 并行中断
 
-以订单补录为例。三个分支并行执行，其中两个分别询问姓名和年龄，另一个查询库存。三个分支都完成后才生成摘要。
+三个分支并行执行，两个询问姓名和年龄，另一个查询库存，全部完成后生成摘要。
 
-【订单 SKU】→【ask_name 收姓名 / ask_age 收年龄 / read_stock 查库存】→【summarize 汇总】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-parallel-interrupts.png" alt="并行询问姓名、年龄及查询库存后汇总的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-parallel-interrupts.png" alt="并行询问姓名、年龄及查询库存后汇总的 LangGraph 拓扑">
 </p>
 
-每个待回答的中断都有自己的 `id`。示例先从 `item.value["field"]` 识别业务字段，再用 `item.id` 构造 `Command(resume={中断 ID: 答案})`。同时提交两个答案和分两次提交都用这套写法。
+每个中断都有自己的 `id`。从 `item.value["field"]` 识别业务字段，再用 `item.id` 构造 `Command(resume={中断 ID: 答案})`，同时或分批提交都使用同一方式。
 
 ```python
 from typing import NotRequired, TypedDict
@@ -2197,16 +2142,15 @@ if __name__ == "__main__":
 | 表单传来的年龄是字符串 | `NotRequired[int]` 是状态的类型标注。可在应用接收答案时校验，或在 `interrupt()` 上用支持验证的 `response_schema` 声明回复类型。 |
 | 一个节点内连续问多个问题 | 该节点重跑时按调用顺序取回已有答案。保持同一个节点内的 `interrupt()` 顺序一致。 |
 
-中断会通过框架内部异常把控制权交回运行时。节点里有 `try/except` 时，让 `interrupt()` 在捕获范围外执行，避免宽泛的异常处理把暂停截住。 [并行中断与响应校验](https://docs.langchain.com/oss/python/langgraph/interrupts)
+中断会通过框架内部异常把控制权交回运行时。节点里有 `try/except` 时，让 `interrupt()` 在捕获范围外执行，避免宽泛的异常处理把暂停截住。
 
 ### 静态断点
 
-以调试商品查询为例。商品名清理后，库存与价格在同一超步查询。先停在这两个查询开始前看输入，再停在它们结束后看结果，最后继续汇总。
+商品名清理后，库存与价格在同一超步查询。分别在查询前、查询后暂停，再继续汇总。
 
-【原始商品名】→【prepare 清理名称】→【read_stock 查库存 / read_price 查单价】→【summarize 汇总】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-static-breakpoints.png" alt="商品预处理、并行查询和汇总的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-static-breakpoints.png" alt="商品预处理、并行查询和汇总的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -2286,28 +2230,25 @@ if __name__ == "__main__":
 | `interrupt_before=["read_stock"]` | 清理后的商品名已经写入，库存和价格两个节点都待执行。 |
 | `interrupt_after=["read_price"]` | 库存和价格都已写入，`next` 只剩 `summarize`。 |
 
-断点在**超步边界**生效。库存和价格同属一个并行超步，即使只给一条分支设置断点，也会在这个超步开始前或结束后暂停。设在 `compile()` 时，后续调用会沿用断点。设在 `invoke()` 时只作用于这次调用，继续时需要重复传入仍想保留的断点。
+断点在**超步边界**生效。库存和价格属于同一并行超步，即使只给一条分支设置断点，也会在超步开始前或结束后暂停。`compile()` 设置的断点对后续调用生效，`invoke()` 设置的断点只作用于当前调用。
 
 | 使用场景 | 暂停方式 | 用同一线程继续 |
 | --- | --- | --- |
 | 业务需要审批人或用户提交答案 | 节点内调用 `interrupt(payload)` | `graph.invoke(Command(resume=答案), config=config)` |
 | 开发时查看某个超步前后的 State | `interrupt_before` 或 `interrupt_after` | `graph.invoke(None, config=config)` |
 
-[LangGraph 静态断点调试](https://docs.langchain.com/oss/python/langgraph/interrupts#debugging-with-interrupts)
-
 ## 六、工具调用与 ReAct
 
 ### ReAct 循环
 
-以查询商品为例。用户问苹果时，先查库存，有货再询价。梨缺货时，查完库存就回复。普通问候可以直接回答。示例用本地规则模拟模型的三种决策，运行时无需模型密钥。
+用户问苹果时先查库存，有货再询价；梨缺货时直接回复；普通问候不调用工具。示例用本地规则模拟模型决策，不需要模型密钥。
 
-【用户提问】→【decide 决定回答或请求工具】→【tools 执行请求】→【回到 decide 读取结果】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-react-tool-loop.png" alt="模型决策、工具执行与回到决策节点的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-react-tool-loop.png" alt="模型决策、工具执行与回到决策节点的 LangGraph 拓扑">
 </p>
 
-ReAct 由 **Reasoning（推理）** 和 **Acting（行动）** 组合而来。在图里，模型根据对话决定下一步，工具返回新的观察结果，模型再决定继续调用工具还是结束这一轮。
+ReAct 把模型决策和工具执行交替进行。模型根据对话决定下一步，工具返回结果，模型再决定继续调用工具或结束。
 
 | 组件 | 在这一轮做什么 |
 | --- | --- |
@@ -2403,22 +2344,18 @@ if __name__ == "__main__":
 助手：你好！可以发我‘查询苹果’来查询商品。
 ```
 
-苹果这轮有两次请求，库存结果让 `decide` 发出询价请求，单价结果让它直接回答。日志里每个工具结果的 ID 都与对应请求相同。梨这轮只走一次工具节点，问候则从 `decide` 直接结束。
+苹果这轮调用库存和询价两个工具，梨只调用库存，问候直接结束。每个 `ToolMessage.tool_call_id` 都与对应请求 ID 相同。
 
-手写 `StateGraph` 接真实聊天模型时，先执行 `model_with_tools = model.bind_tools(tools)`，让模型节点调用 `model_with_tools.invoke(messages)`。执行侧把同一份工具列表交给 `ToolNode(tools)`。用 LangChain 的 `create_agent(model, tools=tools)` 时，Agent 会组织模型绑定和执行循环。两种方式都可以复用 `@tool` 定义。 [模型工具调用](https://docs.langchain.com/oss/python/langchain/models#tool-calling) · [LangChain Agent 工具](https://docs.langchain.com/oss/python/langchain/agents#tools)
+手写 `StateGraph` 时用 `model.bind_tools(tools)` 绑定模型，并把同一份工具列表交给 `ToolNode(tools)`。`create_agent(model, tools=tools)` 会组织绑定和循环，两种方式都复用 `@tool` 定义。
 
 ### 接入聊天模型
 
-以查询苹果库存为例。沿用 ReAct 的模型节点与工具节点，这次由聊天模型返回工具请求。模型收到工具结果后再回答用户。
+沿用 ReAct 的模型节点和工具节点，由聊天模型返回工具请求，收到工具结果后再回答。
 
-【用户查库存】→【model 返回 tool_calls】→【tools 查询库存】→【model 依据 ToolMessage 回答】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-chat-model-tools.png" alt="模型调用库存工具后接收结果的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-chat-model-tools.png" alt="模型调用库存工具后接收结果的 LangGraph 拓扑">
 </p>
-
-以下示例需要 `langchain-openai`。单独试跑时，在示例脚本同目录的 `.env` 填写 `OPENAI_API_KEY` 和支持工具调用的 `OPENAI_MODEL`。集成包按学习项目的依赖规则安装，例如 `conda run -n langgraph python -m pip install "langchain-openai==1.8.0"`，密钥只保存在本地。
-
 ```python
 import os
 from pathlib import Path
@@ -2485,16 +2422,15 @@ if __name__ == "__main__":
 最终答复 苹果还有 6 件。
 ```
 
-上面输出来自本地接口模拟。接入真实模型后，措辞和工具调用 ID 由模型服务决定。检查时可以看 `AIMessage.tool_calls` 里的 ID 是否与 `ToolMessage.tool_call_id` 一致，以及工具返回的库存数是否用于最终回答。 [ChatOpenAI 工具调用](https://docs.langchain.com/oss/python/integrations/chat/openai#tool-calling)
+示例使用本地接口模拟。接入真实模型后，检查 `AIMessage.tool_calls` 的 ID 是否与 `ToolMessage.tool_call_id` 一致，并确认最终回答使用了工具返回的库存数。
 
 ### ToolRuntime
 
-以修改用户称呼为例。模型只提交新称呼「小黄」。应用在调用图时提供当前用户和线程，工具用这些信息更新图内状态和用户偏好。
+模型只提交新称呼「小黄」，应用在调用图时提供当前用户和线程，工具用运行时信息更新状态和用户偏好。
 
-【模型传入 alias】→【ToolNode 注入运行时信息并执行 set_alias】→【写状态、存偏好、返回工具消息】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-tool-runtime.png" alt="ToolNode 注入运行信息并执行 set_alias 的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-tool-runtime.png" alt="ToolNode 注入运行信息并执行 set_alias 的 LangGraph 拓扑">
 </p>
 
 `runtime: ToolRuntime[UserContext, ProfileState]` 由 `ToolNode` 在执行工具时自动注入。普通图节点用 `Runtime[Context]` 读取运行上下文，工具用 `ToolRuntime` 还能拿到这次工具调用的 ID 等信息。
@@ -2583,19 +2519,18 @@ if __name__ == "__main__":
 Store 记录 {'alias': '小黄'}
 ```
 
-`store.put(...)` 保存的是用户维度的偏好。工具返回 `Command(update=...)`，把新称呼和 `ToolMessage` 写进当前图的状态。脚本直接打印工具 Schema，能看到模型只需填写 `alias`，用户 ID 等信息由应用提供。 [工具运行时与 Command](https://docs.langchain.com/oss/python/langchain/tools)
+`store.put(...)` 保存用户偏好。工具返回 `Command(update=...)`，把新称呼和 `ToolMessage` 写入当前状态。模型只需填写 `alias`，用户 ID 等信息由应用提供。
 
 ### 工具重试
 
-以库存服务暂时断连为例。第一次调用可能失败，但下一次就成功。示例还演示持续断连和传入不支持的 SKU，分别观察重试耗尽和参数错误。
+库存服务暂时断连时，第一次调用失败、下一次成功。示例还覆盖持续断连和不支持的 SKU。
 
-【模型请求查库存】→【ToolNode 逐项调用 wrap_tool_call】→【返回成功结果或错误】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-tool-retry.png" alt="ToolNode 调用库存工具 lookup_stock 的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-tool-retry.png" alt="ToolNode 调用库存工具 lookup_stock 的 LangGraph 拓扑">
 </p>
 
-`wrap_tool_call(request, execute)` 是 `ToolNode` 提供的单次工具调用钩子。同一个节点收到多条工具请求时，包装器围绕每条请求执行。多次调用 `execute(request)` 就是重跑当前这一个工具。异步入口使用 `awrap_tool_call`。 [ToolNode API](https://reference.langchain.com/python/langgraph.prebuilt/tool_node/ToolNode)
+`wrap_tool_call(request, execute)` 是 `ToolNode` 提供的单次工具调用钩子。同一个节点收到多条工具请求时，包装器围绕每条请求执行。多次调用 `execute(request)` 就是重跑当前这一个工具。异步入口使用 `awrap_tool_call`。
 
 ```python
 from collections.abc import Callable
@@ -2691,7 +2626,7 @@ if __name__ == "__main__":
   直接失败 → 示例只支持 APPLE
 ```
 
-示例把 `handle_tool_errors` 设为 `False`，让工具抛出的异常能传给包装器。包装器只捕获 `ConnectionError`，最多尝试三次（含首次）。用尽次数时返回 `status="error"` 的 `ToolMessage`，仍保留原工具调用 ID。业务参数错误直接抛出。
+`handle_tool_errors=False` 让异常传给包装器。包装器只捕获 `ConnectionError`，最多尝试三次，耗尽后返回 `status="error"` 的 `ToolMessage`，参数错误直接抛出。
 
 | 想重试的范围 | 用法 |
 | --- | --- |
@@ -2699,16 +2634,13 @@ if __name__ == "__main__":
 | `ToolNode` 内的一条工具请求 | 通过 `wrap_tool_call` 实现重试条件、次数和耗尽处理。 |
 | `create_agent()` 内的一条工具请求 | 在 `middleware` 中配置 `ToolRetryMiddleware`，可设置退避、异常类型与耗尽行为。 |
 
-[LangGraph 容错](https://docs.langchain.com/oss/python/langgraph/fault-tolerance) · [LangChain 工具重试](https://docs.langchain.com/oss/python/langchain/middleware/built-in#tool-retry)
-
 ### 工具缓存
 
-以生成商品标签为例。前两次都查 `APPLE`，第三次查 `PEAR`。三个调用的 ID 各不相同，第二次可以复用第一次得到的标签内容。
+前两次查 `APPLE`，第三次查 `PEAR`。调用 ID 各不相同，第二次复用第一次的标签内容。
 
-【工具名与参数】→【wrap_tool_call 查询缓存】→【命中则复用内容，未命中则执行工具】→【返回本次 ToolMessage】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-tool-cache.png" alt="ToolNode 调用商品标签工具 lookup_label 的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-tool-cache.png" alt="ToolNode 调用商品标签工具 lookup_label 的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -2788,18 +2720,17 @@ label-3 → 商品 PEAR
 | 第二次查 `APPLE` | 命中缓存，使用已有内容构造新消息 | `label-2` |
 | 查询 `PEAR` | 参数变化，执行工具 | `label-3` |
 
-不同调用可以共享结果内容，`ToolMessage` 仍要用本次请求的 ID。这里缓存的是只依赖工具名和参数的成功结果。实际查询如果还依赖用户、租户或数据版本，缓存键也要包含这些条件，并根据数据时效设置过期时间。
+不同调用可以共享结果内容，但 `ToolMessage` 仍使用本次请求的 ID。缓存键还应包含用户、租户和数据版本等影响查询结果的条件，并设置过期时间。
 
 ## 七、流式输出与中断
 
 ### 状态流
 
-以处理库存数量为例。输入 `3 件`，第一个节点加一，第二个节点翻倍。单位字段始终保留，用它对照完整 State 和节点更新各包含哪些字段。
+输入 `3 件`，第一个节点加一，第二个节点翻倍。用 `unit` 对照完整 State 和节点更新的字段范围。
 
-【3 件】→【increment 加一得 4 件】→【double 翻倍得 8 件】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-stream-state.png" alt="依次加一和翻倍的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-stream-state.png" alt="依次加一和翻倍的 LangGraph 拓扑">
 </p>
 
 `invoke()` 在一次调用结束或暂停后返回结果。`stream()` 运行期间逐段产出数据，用 `for` 消费。异步调用用 `astream()` 和 `async for`，两者都用 `stream_mode` 选择数据。
@@ -2889,16 +2820,15 @@ v2 异步流
   values ns=() → {'number': 8, 'unit': '件'}
 ```
 
-`increment` 只返回 `{"number": 4}`，所以 `updates` 中只有这次写入的字段。`values` 同时包含未被修改的 `unit`。旧的 `version="v1"` 会随订阅模式数量改变片段形状。只订阅一个模式直接拿到数据，订阅多个模式得到 `(mode, data)`。`version="v2"` 统一返回 `type`、`ns` 和 `data`，根图的 `ns` 是空元组。 [LangGraph 流式输出](https://docs.langchain.com/oss/python/langgraph/streaming)
+`increment` 只返回 `{"number": 4}`，所以 `updates` 中只有这次写入的字段。`values` 同时包含未被修改的 `unit`。旧的 `version="v1"` 会随订阅模式数量改变片段形状。只订阅一个模式直接拿到数据，订阅多个模式得到 `(mode, data)`。`version="v2"` 统一返回 `type`、`ns` 和 `data`，根图的 `ns` 是空元组。
 
 ### 文本与进度
 
-以学习助手为例。图先检查请求，再生成答复。两个节点都会调用模型，页面只展示答复节点的文字，并单独显示检查和回答进度。示例使用本地假模型，每个汉字都可以作为一个片段观察。
+图先检查请求，再生成答复。页面只展示答复节点的文字，同时显示两个阶段的进度。示例使用本地假模型。
 
-【用户提问】→【review 检查请求并报告进度】→【answer 生成答复并报告完成】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-stream-messages-progress.png" alt="先检查请求再生成答复的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-stream-messages-progress.png" alt="先检查请求再生成答复的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -2977,19 +2907,18 @@ if __name__ == "__main__":
 拼接后的答复 可以开始学习。
 ```
 
-`messages` 片段的 `data` 是 `(message, metadata)`。通过 `metadata["langgraph_node"]` 筛出 `answer`，就可以逐块展示正文，同时保留 `review` 在图内生成的检查结果。`custom` 里的进度由 `runtime.stream_writer(...)` 发出，状态更新仍通过节点的 `return` 提交。工具也可以用 `ToolRuntime.stream_writer` 发进度。 [模型消息与自定义流](https://docs.langchain.com/oss/python/langgraph/streaming)
+`messages` 片段的 `data` 是 `(message, metadata)`。通过 `metadata["langgraph_node"]` 筛出 `answer`，就可以逐块展示正文，同时保留 `review` 在图内生成的检查结果。`custom` 里的进度由 `runtime.stream_writer(...)` 发出，状态更新仍通过节点的 `return` 提交。工具也可以用 `ToolRuntime.stream_writer` 发进度。
 
 ### 中断
 
-以确认商品名为例。先把 `" apple "` 规整为 `APPLE`，再等待人工确认。首次运行和恢复时都订阅检查点、任务和调试事件，观察哪个节点已经完成，哪个节点还在等待回复。
+先把 `" apple "` 规整为 `APPLE`，再等待人工确认。首次运行和恢复时订阅检查点、任务和调试事件。
 
-【原始商品名】→【normalize 规整名称】→【confirm 暂停确认】→【同一线程恢复并写入结果】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-stream-diagnostics.png" alt="规范商品名并等待人工确认的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-stream-diagnostics.png" alt="规范商品名并等待人工确认的 LangGraph 拓扑">
 </p>
 
-示例编译时设置了 `InMemorySaver`，两次调用使用同一个 `thread_id`。
+示例使用 `InMemorySaver`，两次调用共用一个 `thread_id`。
 
 | 想检查什么 | 读哪个模式和字段 |
 | --- | --- |
@@ -3091,16 +3020,15 @@ if __name__ == "__main__":
 最终状态 {'name': 'APPLE', 'result': 'APPLE 已确认'}
 ```
 
-首次运行时，`normalize` 完成后保存了 `name="APPLE"`，检查点显示下一步是 `confirm`。`confirm` 暂停时，任务的 `error` 是 `None`，审批问题出现在 `interrupts`。恢复时 `confirm` 再启动一次，`normalize` 只运行过一次。最后的快照带上了 `result`，`next` 变为空。 [检查点与任务流](https://docs.langchain.com/oss/python/langgraph/streaming#checkpoints)
+首次运行保存 `name="APPLE"`，检查点的下一步是 `confirm`。`confirm` 暂停时 `error` 为 `None`，问题在 `interrupts` 中。恢复会从 `confirm` 开头重跑，最后快照包含 `result` 且 `next` 为空。
 
 ### 订阅事件
 
-以一次加一为例。想看运行中的 State，可以订阅 `astream()` 的 `values` 和 `updates`。想观察 `increment` 何时被调用、何时产出数据、何时结束，可以用 `astream_events()` 看 Runnable 生命周期。
+订阅 `astream()` 的 `values` 和 `updates` 可看运行中的 State，`astream_events()` 可追踪 `increment` 的 Runnable 生命周期。
 
-【输入 3】→【increment 运行并返回更新】→【输出 4】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-stream-events.png" alt="运行一次加一节点的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-stream-events.png" alt="运行一次加一节点的 LangGraph 拓扑">
 </p>
 
 | API | 读取内容 | 适用场景 |
@@ -3175,18 +3103,17 @@ v3 状态快照 {'number': 4}
 v3 最终结果 {'number': 4}
 ```
 
-v2 的 `parent_ids` 用于追溯父级调用。这个例子只保留 `increment` 的事件，父级是外层图。`on_chain_stream` 的 `data["chunk"]` 是这个 Runnable 产出的片段，在这里是节点返回的字典。
+v2 的 `parent_ids` 用于追溯父级调用。示例只保留 `increment` 的事件，`on_chain_stream` 的 `data["chunk"]` 是节点返回的字典。
 
-v3 示例按项目中的 LangGraph 1.2.24 编写，用 `UpdatesTransformer` 开启 `stream.updates`，用 `await stream.output()` 读取最终输出。两个投影同时消费，打印先后可能交错。`astream_events` 的 v1 已标记弃用，v3 在本示例版本中属于实验接口。 [Runnable 事件](https://reference.langchain.com/python/langchain-core/runnables/base/Runnable/astream_events) · [LangGraph 事件流](https://docs.langchain.com/oss/python/langgraph/event-streaming)
+v3 用 `UpdatesTransformer` 开启 `stream.updates`，用 `await stream.output()` 读取最终输出。两个投影同时消费，打印先后可能交错。`astream_events` 的 v1 已标记弃用，v3 在本示例版本中属于实验接口。
 
 ### 服务端流式输出
 
-以项目的本地审核图为例。SDK 一边消费 Agent Server 的事件，一边识别待答问题。每收到一次中断，就用同一线程发起下一次恢复运行。
+SDK 消费 Agent Server 事件，识别待答问题后用同一线程恢复运行。
 
-【SDK 创建线程】→【runs.stream 接收事件】→【显示审核问题】→【同线程继续并读取结果】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-production-server-review.png" alt="本地 Agent Server 的审核图拓扑">
+  <img src="/img/ai/langgraph/langgraph-production-server-review.png" alt="本地 Agent Server 的审核图拓扑">
 </p>
 
 在项目根目录执行以下命令，启动已注册 `review` 图的本地 Agent Server。
@@ -3197,7 +3124,7 @@ cp -n .env.example .env
 conda run -n langgraph --no-capture-output langgraph dev --no-browser
 ```
 
-服务启动后，在另一个终端运行下面的 SDK 示例。
+服务启动后，在另一个终端运行 SDK 示例。
 
 ```python
 from collections.abc import Iterable
@@ -3244,18 +3171,17 @@ if __name__ == "__main__":
 | 业务阶段或进度 | 订阅 `custom`，使用节点写出的业务字段。 |
 | 审核问题 | 从 `updates` 事件里的 `__interrupt__` 读取，提交答案走恢复请求。 |
 
-如果断开的是 SSE 连接，支持续传的线程流可用最后的事件 ID 重新订阅。这个操作接回已有流。只有用户真的提交审核答案时，才发带 `command={"resume": ...}` 的新运行。 [Agent Server Streaming API](https://docs.langchain.com/langsmith/streaming)
+SSE 断开时，可用最后的事件 ID 重新订阅支持续传的线程流。只有提交审核答案时，才发带 `command={"resume": ...}` 的新运行。
 
 ## 八、子图与跨图路由
 
 ### 嵌入子图
 
-以生成文本标签为例。父图先调用一个计数流程，再调用一个格式化流程。计数子图使用自己的一套字段，格式化子图与父图共享字段。
+父图先调用计数子图，再调用格式化子图。前者使用自己的字段，后者与父图共享字段。
 
-【输入文本】→【call_counter 调用计数子图】→【label_text 调用标签子图】→【带词数的标签】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-embedding.png" alt="计数子图和标签子图在父图中的拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-embedding.png" alt="计数子图和标签子图在父图中的拓扑">
 </p>
 
 | 嵌入方式 | 适用场景 | 示例中的数据传递 |
@@ -3331,16 +3257,15 @@ if __name__ == "__main__":
 结果 {'text': 'LangGraph 示例', 'word_count': 2, 'label': 'LangGraph 示例（2 词）'}
 ```
 
-`get_subgraphs()` 枚举的是父图中可发现的子图，示例打印了对应的父图节点名。图示用 `get_graph(xray=True)` 展开可发现的子图，所以能看到 `count_words` 和 `format_label`。运行结果里只有父图定义的业务字段，`content` 和 `words` 留在计数子图里。 [LangGraph 子图嵌入](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#define-subgraph-communication)
+`get_subgraphs()` 枚举的是父图中可发现的子图，示例打印了对应的父图节点名。图示用 `get_graph(xray=True)` 展开可发现的子图，所以能看到 `count_words` 和 `format_label`。运行结果里只有父图定义的业务字段，`content` 和 `words` 留在计数子图里。
 
 ### 中断与恢复
 
-以清理文本为例。子图先去掉两端空白，再停下来询问句末标点。调用方只运行父图，也能收到子图发出的问题。
+子图先去掉两端空白，再暂停询问句末标点。调用方只运行父图即可收到这个问题。
 
-【父图进入 clean_text】→【子图 strip_text 清理空白】→【add_punctuation 等待标点】→【父图收到完整文本】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-interrupt.png" alt="展开文本清理子图后的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-interrupt.png" alt="展开文本清理子图后的 LangGraph 拓扑">
 </p>
 
 | 想查看或操作什么 | 入口 | 本例的结果 |
@@ -3435,18 +3360,17 @@ if __name__ == "__main__":
 恢复结果 LangGraph 真有意思！
 ```
 
-这个父子图共用 `thread_id="subgraph-review"`。父图用空字符串作为 `checkpoint_ns`，子图使用类似 `clean_text:<任务 ID>` 的命名空间。只需要在入口设置一次 `thread_id`，框架会为子图分配命名空间。查看子图历史时才使用子任务提供的配置，给中断提交答案时沿用原来的父图配置。
+父子图共用 `thread_id="subgraph-review"`。父图的 `checkpoint_ns` 为空，子图使用类似 `clean_text:<任务 ID>` 的命名空间。入口只需设置一次 `thread_id`，查看子图历史时使用子任务配置，提交答案时沿用父图配置。
 
-日志中 `strip_text` 只执行一次，`add_punctuation` 恢复时从开头再执行一次。如果子图是在包装节点里通过 `child.invoke(...)` 调用的，恢复时外层包装节点也会从开头运行，其中位于子图调用前的代码会再执行。 [查看子图状态](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#view-subgraph-state) · [子图中断恢复](https://docs.langchain.com/oss/python/langgraph/interrupts#using-with-subgraphs-called-as-functions)
+日志中 `strip_text` 只执行一次，`add_punctuation` 恢复时从开头重跑。若通过包装节点调用 `child.invoke(...)`，恢复时包装节点也会重跑，子图调用前的代码会再次执行。
 
 ### 子图持久化
 
-给子图一个私有访问计数。线程 A 提交苹果后再提交香蕉，线程 B 只提交梨。父图只回显子图返回的次数，第二次能否从 1 加到 2 取决于子图的检查点策略。
+子图维护私有访问计数。线程 A 依次提交苹果和香蕉，线程 B 提交梨。第二次调用能否从 1 加到 2 取决于子图的检查点策略。
 
-【父图收到商品】→【run_child 使用空字典调用子图】→【count_visit 增加私有计数】→【父图回显次数】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-persistence.png" alt="父图通过 run_child 调用子图的拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-persistence.png" alt="父图通过 run_child 调用子图的拓扑">
 </p>
 
 | 子图的 `checkpointer` | 保存范围 | 线程 A 的两次结果 |
@@ -3520,16 +3444,15 @@ stateless
   线程 B / 梨 → 子图访问 1 次
 ```
 
-父图在三组实验中都启用了 Checkpointer。子图输入始终是 `{}`，所以第二次调用读到的旧 `visits` 来自子图自己的检查点。即使在 `True` 模式，切换到线程 B 后也会从 1 开始。`None` 和 `False` 在这个计数实验中输出相同，是否能恢复一次尚未完成的子图调用，要看子图有没有保存检查点。 [子图持久化模式](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#subgraph-persistence)
+三组实验都启用了父图 Checkpointer。子图输入始终是 `{}`，第二次读取的 `visits` 来自子图检查点。切换到线程 B 后从 1 开始。`None` 和 `False` 在本例输出相同，但未完成调用能否恢复取决于子图是否保存检查点。
 
 ### 命名空间
 
-在同一个购物线程里分别记水果和蔬菜。两个父图节点复用同一个有记忆的子图，各自把对应商品交给它处理。
+同一个购物线程分别记录水果和蔬菜。两个父图节点复用有记忆的子图。
 
-【同一购物线程】→【remember_fruit 记录水果 / remember_vegetable 记录蔬菜】→【读取各自的历史】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-namespaces.png" alt="水果和蔬菜两个独立父图节点的拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-namespaces.png" alt="水果和蔬菜两个独立父图节点的拓扑">
 </p>
 
 ```python
@@ -3593,16 +3516,15 @@ if __name__ == "__main__":
 水果 ['苹果', '香蕉'] 蔬菜 ['白菜', '萝卜']
 ```
 
-第二轮水果分支只有「苹果、香蕉」，蔬菜分支只有「白菜、萝卜」。除了 `thread_id`，子图的检查点还按 `checkpoint_ns` 定位。用不同的父图节点调用子图，能让两份历史各自保存。若在同一个父图节点里多次调用同一份 `checkpointer=True` 的子图，这些调用可能竞争同一命名空间。独立任务可以使用默认的按调用持久化，需要跨轮记忆的分支可以各用一个固定的父图节点。 [子图命名空间隔离](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#per-thread)
+第二轮水果分支只有「苹果、香蕉」，蔬菜分支只有「白菜、萝卜」。子图检查点按 `thread_id` 和 `checkpoint_ns` 定位。不同父图节点调用子图会保存两份历史。同一父图节点多次调用 `checkpointer=True` 的子图可能竞争同一命名空间。
 
 ### 子图流式输出
 
-把对话逻辑放在子图中。第一轮报名字，第二轮问是否还记得。父图的流既展示子图 `reply` 的更新，也展示整个 `dialogue` 节点完成时的更新。
+把对话逻辑放在子图中。父图的流同时展示子图 `reply` 的更新和 `dialogue` 节点的完成事件。
 
-【父图 dialogue 接收消息】→【子图 reply 读取历史并流式生成答复】→【结果写回父图】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-streaming.png" alt="对话子图的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-streaming.png" alt="对话子图的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -3684,16 +3606,15 @@ if __name__ == "__main__":
 | 父图收到 `dialogue` 节点的更新 | `type` 是 `updates`，`ns` 是空元组。 |
 | 需要展示的答复片段 | `type` 是 `messages`，来自子图，且元数据的 `langgraph_node` 为 `reply`。 |
 
-从父图传 `subgraphs=True` 才能一起订阅子图内部的事件。第二轮记得名字，是因为父子图共享 `messages`，父图的 Checkpointer 保存了同一个线程的对话。子图使用默认的按调用持久化。 [流式读取子图](https://docs.langchain.com/oss/python/langgraph/streaming#subgraph-outputs)
+从父图传 `subgraphs=True` 才能订阅子图事件。第二轮能记住名字，是因为父子图共享 `messages`，父图 Checkpointer 保存了同一线程的对话。
 
 ### 跨图路由
 
-以工单分流为例。子图评估分数，达到 60 分时交给父图的自动通过节点，低于 60 分时交给人工复核节点，同时把评估记录写入父图。
+子图评估工单分数，达到 60 分时交给父图的自动通过节点，低于 60 分时交给人工复核节点，并把记录写入父图。
 
-【工单分数】→【assess 子图评估】→【父图 auto_accept 自动通过 / manual_review 人工复核】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-subgraph-parent-command.png" alt="子图评估后跳到父图两个处理节点的拓扑">
+  <img src="/img/ai/langgraph/langgraph-subgraph-parent-command.png" alt="子图评估后跳到父图两个处理节点的拓扑">
 </p>
 
 | 配置 | 在本例中的作用 |
@@ -3768,7 +3689,7 @@ if __name__ == "__main__":
   父图已接单 → 子图已评估 → 父图已转交复核
 ```
 
-两条结果都按「父图接单 → 子图评估 → 父图处理」保留记录。`assess` 的后续由命令决定。如果同时给它添加固定出边，固定边也会执行。 [Command 跨图路由](https://docs.langchain.com/oss/python/langgraph/graph-api#graph)
+两条路径都会保留父图接单、子图评估和父图处理记录。`assess` 的后续由命令决定，同时存在的固定出边也会执行。
 
 ## 九、工作流模式
 
@@ -3785,16 +3706,15 @@ if __name__ == "__main__":
 | 产出需要根据反馈反复修改 | 评估器与优化器 | 检查草稿是否包含注意事项，达标或达到上限时结束。 |
 | 下一步行动依赖模型的判断和工具结果 | Agent | 第六章的 ReAct 示例根据库存决定是否询价。 |
 
-下面的示例在本地用规则、模板或假模型模拟业务步骤，可以先把分支、轮次和状态更新跑清楚。 [LangGraph 工作流与 Agent](https://docs.langchain.com/oss/python/langgraph/workflows-agents)
+以下示例用本地规则、模板或假模型模拟业务步骤，重点看分支、轮次和状态更新。
 
 ### 提示词链
 
-以编写学习步骤为例。先根据主题起草，检查草稿有没有编号。已有编号时直接润色，缺少编号时先把原草稿放入重写提示词。
+先根据主题起草，再检查编号。已有编号时直接润色，缺少编号时先重写。
 
-【学习主题】→【draft_step 起草】→【检查编号，必要时 rewrite】→【polish 润色】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-prompt-chain.png" alt="起草、检查编号和润色的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-prompt-chain.png" alt="起草、检查编号和润色的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -3868,16 +3788,15 @@ if __name__ == "__main__":
   polish → {'result': '1. 了解子图，并动手运行一个例子。'}
 ```
 
-「流式输出」的草稿符合编号要求，直接执行 `polish`。「子图」多走一次 `rewrite`。两条路径都把更新后的 `draft` 传给润色节点，每一步的输入可以在状态里检查。此处检查的是示例约定的 `1. ` 开头。如果业务允许不同编号格式，检查条件要按实际格式定义。 [提示词链](https://docs.langchain.com/oss/python/langgraph/workflows-agents#prompt-chaining)
+「流式输出」直接执行 `polish`，「子图」先执行 `rewrite`。两条路径都把更新后的 `draft` 传给润色节点。示例只检查 `1. ` 开头，业务允许其他格式时应调整条件。
 
 ### 并行检查
 
-以文档初审为例。标题是否为空、正文是否达到长度要求可以独立判断。两项都检查完，汇总节点再一次性列出需要修改的地方。
+标题是否为空、正文是否达到长度要求可以并行判断，汇总节点在两项完成后列出问题。
 
-【文档】→【check_title 检查标题 / check_body 检查正文】→【aggregate 汇总】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-parallel-review.png" alt="并行检查标题和正文的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-parallel-review.png" alt="并行检查标题和正文的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -3943,16 +3862,15 @@ if __name__ == "__main__":
   {'aggregate': {'result': '待修改：标题不能为空、正文至少需要 10 个字符'}}
 ```
 
-建图时已经确定两个分支。标题和正文分别写 `title_issue` 与 `body_issue`，不会在同一超步争写字段。`add_edge(["check_title", "check_body"], "aggregate")` 等两个分支都完成再汇总。示例输出是一次实跑的更新顺序，最终问题按 `aggregate` 指定的业务顺序排列。 [并行化](https://docs.langchain.com/oss/python/langgraph/workflows-agents#parallelization)
+两个分支分别写 `title_issue` 与 `body_issue`，`add_edge(["check_title", "check_body"], "aggregate")` 等两者完成后汇总。最终问题顺序由 `aggregate` 指定，与分支完成顺序无关。
 
 ### 意图路由
 
-以客服分类为例。先根据问题返回 `refund`、`price`、`other` 三种业务意图之一，再交给相应处理节点。
+根据问题返回 `refund`、`price` 或 `other`，再交给对应处理节点。
 
-【用户问题】→【classify 生成并校验意图】→【退货 / 问价 / 其他处理】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-intent-routing.png" alt="按客服意图选择处理节点的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-intent-routing.png" alt="按客服意图选择处理节点的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -4036,16 +3954,15 @@ if __name__ == "__main__":
 校验拒绝未知意图 warranty
 ```
 
-`RouteDecision` 用 Pydantic 检查分类结果，只有声明的意图才能写进 State。条件边的映射表再把意图转换成节点名。例如 `refund` 对应 `handle_refund`。接真实模型时，可以让模型按同一 Schema 输出结构化结果。若业务允许分类失败后转人工，可以在分类节点捕获校验错误并写入预先定义的兜底意图。 [工作流路由](https://docs.langchain.com/oss/python/langgraph/workflows-agents#routing)
+`RouteDecision` 用 Pydantic 校验分类结果，条件边再把意图映射到节点名。接入真实模型时，让模型按同一 Schema 输出结构化结果。分类失败需要转人工时，在分类节点捕获校验错误并写入预定义的兜底意图。
 
 ### 动态派工
 
-以写报告为例。输入给出的主题和栏目数每次都可能变化。编排节点先为栏目编号，再为每一节启动一个写作任务，最后按编号合并。
+主题和栏目数由输入决定。编排节点为栏目编号，为每节启动一个写作任务，最后按编号合并。
 
-【主题与栏目】→【plan_report 生成章节计划】→【Send 动态启动 write_section】→【synthesize 合并报告】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-orchestrator-workers.png" alt="规划、动态写作和报告合并的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-orchestrator-workers.png" alt="规划、动态写作和报告合并的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -4149,16 +4066,15 @@ if __name__ == "__main__":
 | 报告需要按原计划排序 | 工作任务随结果返回章节号，合并时按号排序。 |
 | 计划为空 | 条件边直接走 `synthesize`，输出提示。 |
 
-图中只画出一次 `write_section`，因为它表示一种节点。运行时同一个节点可以收到两份或三份不同的任务。 [编排器与工作节点](https://docs.langchain.com/oss/python/langgraph/workflows-agents#orchestrator-worker)
+图中只注册一次 `write_section`，运行时可为它创建多份独立任务。
 
 ### 评估与改写
 
-以编写运行指南为例。第一稿只有步骤，评估节点发现缺少注意事项就写入反馈。还有尝试次数时，根据反馈补写，再评估一遍。
+第一稿只有步骤，评估节点写入「缺少注意事项」的反馈。还有尝试次数时，根据反馈补写，再评估。
 
-【主题】→【generate 起草或改写】→【evaluate 检查】→【达标或耗尽时结束，其余回到 generate】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-evaluator-optimizer.png" alt="按评估反馈循环修改草稿的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-evaluator-optimizer.png" alt="按评估反馈循环修改草稿的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -4228,16 +4144,15 @@ if __name__ == "__main__":
 评估反馈：缺少注意事项
 ```
 
-业务上限 `max_attempts` 包括首次起草。两次机会时，第二稿补上注意事项后通过。只有一次机会时，流程结束并保留未达标的草稿与评估反馈，调用方可根据 `accepted` 决定如何展示。`recursion_limit` 另行限制图的超步数，给意外的长循环保留运行上限。 [评估器与优化器](https://docs.langchain.com/oss/python/langgraph/workflows-agents#evaluator-optimizer)
+`max_attempts` 包括首次起草。只有一次机会时，流程保留未达标草稿和反馈，调用方根据 `accepted` 决定展示方式。`recursion_limit` 独立限制图的超步数。
 
 ### RAG 检索问答
 
-以配送问答为例。标准问法直接命中配送资料，口语问法先改写检索词再查一次。两次都找不到证据时，明确返回资料不足。
+标准问法直接命中配送资料，口语问法先改写检索词再查一次，两次都无结果时返回资料不足。
 
-【用户问题】→【retrieve 找证据】→【引用证据回答 / rewrite 后重查 / 返回资料不足】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-rag.png" alt="检索、改写查询、引用证据或结束的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-rag.png" alt="检索、改写查询、引用证据或结束的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -4332,16 +4247,15 @@ if __name__ == "__main__":
 | 「包裹几天到？」 | `rewrite` 只更新 `query`。第二次用改写后的词查到同一来源，原 `question` 仍保留。 |
 | 「商品保修吗？」 | 两次都找不到支持回答的片段，走 `no_evidence`。 |
 
-示例用关键词表示相关性，用摘录代替生成。接入正式资料时，可以把 `retrieve` 换成真实检索，将相关性判断接到条件边，再让回答节点基于通过检查的片段生成回复。来源 ID 可以随片段保留，供回答引用。 [LangGraph RAG 示例](https://docs.langchain.com/oss/python/langgraph/agentic-rag)
+示例用关键词表示相关性，用摘录代替生成。接入正式资料时，将 `retrieve` 换成真实检索，把相关性判断接到条件边，回答节点基于通过检查的片段生成，并保留来源 ID。
 
 ### 会话交接
 
-以客服退货为例。咨询助手收到「我要退货」时，通过工具把当前会话交给退货助手。用户第二轮只说「商品尺寸不合适」，系统仍知道这句话是退货原因。
+咨询助手收到「我要退货」时，通过工具把会话交给退货助手。用户第二轮只说「商品尺寸不合适」，退货助手仍能把它作为退货原因处理。
 
-【咨询入口】→【intake 请求交接工具】→【tools 写入接手人并跳到 returns】→【同线程下一轮直接进入 returns】
 
 <p style="text-align: center;">
-  <img src="/img/ai/langgraph-workflow-agent-handoff.png" alt="咨询助手调用交接工具切换到退货助手的 LangGraph 拓扑">
+  <img src="/img/ai/langgraph/langgraph-workflow-agent-handoff.png" alt="咨询助手调用交接工具切换到退货助手的 LangGraph 拓扑">
 </p>
 
 ```python
@@ -4457,5 +4371,3 @@ support-B 用户：你能做什么？
 | 本轮交接后 | `Command(goto="returns")` 让退货助手马上询问原因，`ToolMessage` 用原来的调用 ID 配对交接回执。 |
 | `support-A` 下一轮 | `Command.update` 保存的 `active_agent="returns"` 随检查点保留。新消息从 `START` 进入，条件入口据此选中 `returns`。 |
 | `support-B` 第一次输入 | 新线程没有接手人记录，条件入口默认选择 `intake`。 |
-
-这个案例把咨询和退货助手用本地规则模拟出来，日志可以直接看出跨轮选路和工具回执是怎样协同的。 [LangChain 多助手交接](https://docs.langchain.com/oss/python/langchain/multi-agent/handoffs)
