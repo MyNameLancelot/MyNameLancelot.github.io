@@ -81,14 +81,9 @@ title: 王钰坤 · 技术笔记
         </header>
         {% for category_name in categories %}
         {% assign category_posts = site.categories[category_name] %}
-        {% assign newest_post = category_posts | first %}
         <section class="archive-group" id="{{ category_name | escape }}" aria-labelledby="category-title-{{ forloop.index }}">
           <header class="archive-group-header">
             <h3 id="category-title-{{ forloop.index }}">{{ category_name | escape }}</h3>
-            <div class="archive-group-meta">
-              <span>{{ category_posts.size }} 篇</span>
-              <span>最近更新 <time datetime="{{ newest_post.date | date_to_xmlschema }}">{{ newest_post.date | date: '%Y.%m.%d' }}</time></span>
-            </div>
           </header>
           <ul class="post-list">
             {% for post in category_posts %}

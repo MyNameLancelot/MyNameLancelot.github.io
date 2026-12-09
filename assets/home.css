@@ -347,22 +347,6 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.archive-group-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.archive-group-meta time {
-  font: 650 11px var(--utility-font);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .post-list {
   padding: 0;
   border-inline-start: 1px solid var(--line);
@@ -555,16 +539,10 @@ a:focus-visible {
   .archive-group { grid-template-columns: minmax(0, 1fr); }
 
   .archive-group-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 12px;
     padding: 13px 10px;
     border-bottom: 1px solid var(--line);
   }
 
-  .archive-group-meta { margin: 0; }
   .post-list { border-inline-start: 0; }
 
   .post-link {
