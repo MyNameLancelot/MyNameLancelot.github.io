@@ -26,12 +26,6 @@
 
   <main class="post-shell">
     <header class="post-header">
-      <div class="post-meta">
-        {% for category in page.categories %}
-        <a class="category-link" href="{{ '/' | relative_url }}#{{ category | escape }}">{{ category | escape }}</a>
-        {% endfor %}
-        <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y.%m.%d' }}</time>
-      </div>
       <h1>{{ page.title | escape }}</h1>
     </header>
 
