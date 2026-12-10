@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Agent Skills：原理与实践"
+title: "Agent Skill"
 date: 2026-12-10 00:00:00 +0800
 categories: ai
 keywords: "Agent Skills, Codex, Claude Code, Deep Agents"

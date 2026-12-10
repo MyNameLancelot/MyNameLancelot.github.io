@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Deep Agents 学习笔记"
+title: "Deep Agents"
 date: 2026-12-09 00:00:00 +0800
 categories: ai
 keywords: "Deep Agents, LangChain, LangGraph, Agent Skills, OpenSandbox"

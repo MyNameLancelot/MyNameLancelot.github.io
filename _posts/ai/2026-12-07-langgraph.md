@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "LangGraph 学习笔记"
+title: "LangGraph"
 date: 2026-12-07 00:00:00 +0800
 categories: ai
 keywords: "LangGraph, StateGraph, Agent, Checkpoint, MySQL, 子图, RAG"

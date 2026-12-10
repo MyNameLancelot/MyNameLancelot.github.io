@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "LangChain 学习笔记"
+title: "LangChain"
 date: 2026-12-02 09:04:00 +0800
 categories: ai
 keywords: "LangChain, LangGraph, Agent, 记忆, MySQL, RAG"
